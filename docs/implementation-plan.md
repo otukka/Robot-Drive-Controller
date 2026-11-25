@@ -1,0 +1,359 @@
+# Implementation plan: Robot-Drive-Controller
+
+## Context
+
+The repo has docs and a CLAUDE.md so far, and no code. The goal is a C++17 drive
+controller for the Omega2S that:
+
+- receives drive commands from a ROS 2 PC over UDP
+- drives the Hiwonder I²C motor driver (address 0x34, which also reads the
+  encoders) and the steering servo (Omega2S hardware PWM)
+- reports encoder feedback and status back to the PC
+- fails safe: on startup, on exit, on timeout and on network loss
+
+The ROS 2 bridge node lives in a **separate repo**. This repo owns the protocol
+spec and a small Python reference client, so we can test without ROS.
+
+The dev bed has the robot hardware, a Saleae Logic Pro 8 run by Logic 2 on this
+PC, and SSH key access to the Omega2S. Logic 2 offers two ways to control it:
+
+- **The Logic 2 MCP server** (experimental, `http://127.0.0.1:10530`). Agents
+  use it for ad-hoc captures and debugging while they develop. Set it up with
+  `claude mcp add --transport http logic2 http://127.0.0.1:10530`.
+- **The `logic2-automation` Python gRPC API** (port 10430). The pytest HIL
+  suite uses it, because a scripted API gives repeatable pass/fail checks.
+
+The motor power comes from a USB-C PD battery. The Hiwonder board's
+"battery voltage" register therefore reads the PD output rail, not the
+battery's charge. The plan calls it the **supply voltage** (`supply_mv`).
+Hardware-in-the-loop (HIL) tests are separate from the unit tests and opt-in.
+Unit tests run on the host with fakes and never need the device.
+
+**Hardware rule (user decision): always ask first.** An agent must ask the user
+before running anything that can move the servo or turn a motor. That includes
+starting the controller binary, because its startup centres the servo. A
+read-only check needs no approval (an I²C read, `cat /sys/...`, a passive
+capture).
+
+You launch each step below as its own agent. Each step is self-contained:
+goal, dependencies, deliverables and acceptance criteria.
+
+---
+
+## Preamble for every step prompt
+
+> Read CLAUDE.md, README.md and docs/ first. Follow CLAUDE.md: C++17, no ROS
+> dependencies, keep the binary small, run clang-format on the files you change,
+> keep docs in topic files under docs/, and don't `git add` or commit. Before
+> running anything on the board that can move the servo or turn a motor
+> (including starting the controller), stop and ask the user. Read-only board
+> commands over SSH are fine. Unit tests must not need the board or the Saleae.
+
+---
+
+## Target repo layout (built up across steps)
+
+```
+CMakeLists.txt
+cmake/toolchain-omega2s.cmake     OpenWrt SDK cross toolchain
+src/
+  protocol/   wire format encode/decode (pure)
+  hal/        I2cBus, PwmChannel and Clock interfaces, plus Linux implementations
+  drivers/    hiwonder_motor_driver, steering_servo
+  control/    ackermann (cmd → wheel speeds and servo angle)
+  safety/     command_watchdog
+  config/     key=value config parser
+  app/        controller (event loop), main.cpp
+tests/unit/   doctest tests; tests/unit/fakes/ (FakeI2cBus, FakePwm, FakeClock)
+tools/        drivectl.py: reference UDP client, stdlib only
+hil/          pytest + logic2-automation HIL suite, devbed.example.toml
+packaging/    procd init script, default config
+scripts/      deploy.sh
+docs/         protocol.md, dev-bed.md, testing.md + the existing docs
+```
+
+Design choices that hold across all steps:
+
+- Hardware access goes through small interfaces (`I2cBus`, `PwmChannel`,
+  `Clock`). Drivers and logic depend only on those interfaces, so host unit
+  tests can use fakes.
+- The event loop is single-threaded and uses `poll()` on a UDP socket,
+  a `timerfd` (control tick) and a `signalfd` (SIGINT/SIGTERM). No threads and
+  no external libraries.
+- The MT7688 has no FPU. Floats are fine at the control rate (~50 Hz), but
+  the wire format uses fixed-point integers.
+- Odometry is computed on the PC. The controller sends raw encoder totals,
+  measured wheel speeds and a timestamp. This keeps target code small.
+- Config is a plain `key=value` file, by default
+  `/etc/drive-controller.conf`. No UCI or libuci dependency.
+
+---
+
+## Steps
+
+### Step 0: Dev bed bring-up and hardware facts
+*Depends on: nothing. Hardware: read-only, plus a few user-assisted items.*
+
+- Over SSH, collect: `/etc/openwrt_release`, kernel version, `opkg list-installed`
+  (is `libstdcpp` there?), `/dev/i2c-*`, `/sys/class/pwm/`, and the current
+  pin mux (`omega2-ctrl gpiomux get`).
+- Read-only I²C check: is 0x34 present? Read the supply-voltage register
+  (Hiwonder calls it "battery voltage"). Use reads only. Expect the PD rail
+  voltage.
+- Get the Hiwonder motor driver's I²C register map from vendor docs and
+  record it. As far as I remember it has a supply-voltage ADC, a motor-type
+  register, encoder polarity, fixed PWM duty, closed-loop speed (pulses per
+  10 ms) and int32 encoder totals, but **verify each register against the
+  vendor docs**. Find out
+  whether the board has its own command timeout. If it doesn't, the motors keep
+  running when the Omega2S stops writing, and that has to be documented.
+- Ask the user: which Omega2S pins carry the servo PWM and I²C, the Saleae
+  channel for each signal (SDA, SCL, servo PWM, spares), and the encoder PPR,
+  wheelbase, track width, wheel diameter and servo pulse range, if known.
+- Saleae, both ways in:
+  - MCP: ask the user to enable the MCP server in Logic 2 (Settings >
+    Automation) and register it with `claude mcp add`. Then list the server's
+    tools and record their names and what they can do in docs/dev-bed.md,
+    because Saleae's docs don't list them. Do a passive capture through MCP
+    while running the I²C read above, and check that the decoded I²C shows a
+    read of 0x34.
+  - gRPC: check that `logic2-automation` connects on port 10430 and sees the
+    Logic Pro 8.
+  - Check whether MCP and gRPC can be enabled at the same time, and record the
+    answer.
+- Deliverables: fill the TODOs in docs/hardware.md and docs/wiring.md. Add
+  docs/dev-bed.md (Saleae channel map, SSH host, safety rule) and
+  docs/motor-driver.md (register map, timeout behaviour). Link both from
+  README.md.
+- Acceptance: no hardware TODO is left except the ones the user doesn't know
+  yet; those get listed in the final report.
+
+### Step 1: Build system, toolchain, test skeleton
+*Depends on: Step 0, for the firmware version. Hardware: copying a binary to
+the board and running it (hello-world, no actuation).*
+
+- CMake (≥3.16) top-level project with targets: a `drive_core` static library,
+  the `drive-controller` executable and `unit_tests` (host only).
+- `cmake/toolchain-omega2s.cmake` for the OpenWrt SDK matching the firmware
+  (ramips/mt76x8). Set `STAGING_DIR`. Release flags: `-Os -ffunction-sections
+  -fdata-sections -Wl,--gc-sections`, strip. Link libstdc++ statically, unless
+  Step 0 found `libstdcpp` installed and the user prefers dynamic linking.
+- Unit tests use doctest, fetched with FetchContent at a pinned version, for
+  host builds only. Add a CTest entry. Turn on `-Wall -Wextra -Werror` for
+  project sources.
+- `scripts/deploy.sh`: `scp -O` (OpenWrt's dropbear has no sftp) to the board.
+- Deliverables: a hello-world binary that runs on the board and prints its
+  version; a passing placeholder unit test; the Build, Test, Deploy and Format
+  commands in CLAUDE.md and docs/getting-started.md (including SDK setup); the
+  repo layout section in CLAUDE.md.
+- Acceptance: `cmake --preset host && ctest` passes; the cross build produces a
+  MIPS ELF (`file` shows it); the binary runs on the board; the stripped size
+  is reported.
+
+> Steps 2–5 can run in parallel after Step 1. They are pure or HAL code and
+> host-tested.
+
+### Step 2: Protocol spec and codec
+*Depends on: Step 1. Hardware: none.*
+
+- docs/protocol.md is the spec the separate bridge repo implements. UDP,
+  controller listens on a configurable port (default 5005), little-endian.
+  Header: magic `"RD"`, version, msg type, u16 seq.
+  - PC → controller: `DRIVE` (speed mm/s int16, steering angle mrad int16),
+    `STOP`, `PING`.
+  - Controller → PC: `FEEDBACK` (u32 timestamp ms, int32 encoder totals L/R,
+    int16 wheel speeds, u16 supply mV, u16 status flags, last seq received),
+    `PONG`.
+  - Rules: the PC sends at ≥10 Hz. Packets with a wrong length, magic or
+    version are dropped and counted. Out-of-order seq numbers are dropped
+    (handle wraparound). Feedback goes to the last valid sender, and an optional
+    sender IP allowlist can be configured.
+- `src/protocol/`: encode and decode with no allocation; status flags as an
+  enum.
+- `tools/drivectl.py` (stdlib only): send drive, stop or ping, stream commands
+  at N Hz for T seconds, print feedback. Later steps use it as the stimulus for
+  HIL tests.
+- Unit tests: a round trip for each message type, malformed and truncated
+  packets, seq wraparound. Add a golden-bytes test that matches an example in
+  protocol.md.
+
+### Step 3: HAL interfaces, Linux implementations, fakes
+*Depends on: Step 1 and the pin facts from Step 0. Hardware: read-only checks
+only.*
+
+- `I2cBus` (write register, read register; errors returned as results, no
+  exceptions on the hot path), `PwmChannel` (period, duty, enable),
+  `Clock` (monotonic ms).
+- `LinuxI2cBus` uses `/dev/i2c-N` and `ioctl(I2C_RDWR)`. `SysfsPwm` uses
+  `/sys/class/pwm/pwmchipN`, with export and pin mux steps written up in
+  docs/wiring.md.
+- Fakes in `tests/unit/fakes/` record every transaction and can inject errors.
+- Unit tests for the fakes and for any parsing or formatting helpers.
+- On-board check, read-only: a small `hal-probe` debug tool (not shipped in
+  release) that reads the supply-voltage register over `LinuxI2cBus`. It must
+  **not** enable PWM.
+
+### Step 4: Motor driver and steering servo drivers
+*Depends on: Steps 0 and 3. Hardware: none in this step. Step 8 tests these
+on hardware, after asking.*
+
+- `HiwonderMotorDriver`: init (motor type, encoder polarity), set wheel speeds
+  (closed-loop register, clamped), read encoder totals, read supply voltage,
+  `stop()`. If the supply drops below a configured threshold, set a
+  `NO_MOTOR_POWER` status flag. That catches a failed PD negotiation, a
+  switched-off pack or a loose cable. Retry and error counting on I²C failure. When a write fails, the
+  error gets reported.
+- `SteeringServo`: 50 Hz output. Maps angle to pulse width from the configured
+  centre, left/right limits and pulse range, and clamps to the limits.
+  `centre()` sets the steering to centre.
+- Unit tests against the fakes: exact bytes for each register write, clamping,
+  sign and polarity, `stop()`, behaviour when the I²C bus errors.
+
+### Step 5: Ackermann control and config
+*Depends on: Step 1. Hardware: none.*
+
+- `control/ackermann`: (speed, steering angle) → servo angle plus left and
+  right rear wheel speeds (electronic differential:
+  `v_l,r = v·(1 ∓ (T/2)·tanδ / L)`), then wheel speeds → driver units
+  (pulses per 10 ms, from PPR, gear ratio and wheel diameter). Limits for
+  speed, acceleration and steering.
+- `config/`: `key=value` parser with typed getters, defaults, range checks and
+  clear error messages. Keys: network (port, allowlist, timeout, feedback
+  rate), vehicle (wheelbase, track, wheel diameter, PPR, max speed, max
+  acceleration), servo (centre, limits, pulse range, PWM chip and channel),
+  and the I²C bus.
+- `packaging/drive-controller.conf`: default config. Fill
+  docs/configuration.md.
+- Unit tests: kinematics values against hand-computed cases (straight, full
+  lock left and right, reverse), unit conversion, the config parser (good and
+  bad files).
+
+### Step 6: Command watchdog and controller app
+*Depends on: Steps 2–5. Hardware: none in this step. The on-board run happens
+in Step 8.*
+
+- `safety/command_watchdog`: a deadline from the last valid command. It
+  expires into the safe state: motors stopped, steering centred, `TIMEOUT`
+  status flag set. It recovers only when a fresh command arrives.
+- `app/controller`: the `poll()` loop described above. Order of events:
+  - On start: load config, open hardware, **safe state first**, then
+    initialise the driver.
+  - Each control tick: apply the command or the safe state, read the encoders,
+    send feedback.
+  - On SIGINT/SIGTERM, and on any fatal error path: safe state, then exit.
+    Use RAII where it helps, but make the exit path explicit.
+- CLI: `--config`, `--version`, `--verbose`.
+- Unit tests that drive the whole controller with FakeClock, FakeI2cBus,
+  FakePwm and a fake socket or injected packets: startup safe state, timeout
+  expiry at the exact tick, recovery, STOP, a signal leading to safe state, a
+  malformed-packet flood leaving outputs unchanged, I²C errors triggering the
+  safe state.
+- Also include a host end-to-end test: run the host binary with the fake HAL
+  (a build option `-DDRIVE_FAKE_HAL=ON`) and drive it over real UDP with
+  drivectl.py. That tests the network path without any hardware.
+
+### Step 7: HIL harness (Saleae + deploy), passive only
+*Depends on: Step 1, plus Step 0 (channel map). Can run in parallel with
+Steps 2–6. Hardware: passive captures and read-only I²C only.*
+
+- `hil/`: a pytest project (`requirements.txt`: `logic2-automation`,
+  `pytest`). `hil/devbed.example.toml` is committed. The local `devbed.toml`
+  (SSH host, Saleae channels, sample rate, voltage threshold) is gitignored.
+- Library parts:
+  - Capture helper: timed capture with a configured channel set, an I²C
+    analyzer and CSV export, parsed into Python objects (transactions with
+    timestamps; edge lists → PWM period and pulse width).
+  - SSH helper: run a command, deploy, start or stop a process.
+  - Stimulus helper wrapping drivectl.py.
+- **Safety gate in code:** tests are marked `passive` or `actuating`.
+  `actuating` tests are skipped unless pytest gets `--actuation-ok`, and
+  agents must ask the user before passing it. Put this rule in
+  docs/testing.md and the CLAUDE.md Testing section.
+- MCP stays a development tool. Agents use it to look at signals and debug
+  failing HIL tests, but pass/fail checks live only in the pytest suite.
+- First passive test: start a capture, run the `hal-probe` supply-voltage read
+  (Step 3), or `i2cget`, over SSH, and check that the decoded I²C transaction
+  hits 0x34 at the expected register. This proves the Saleae pipeline end to
+  end without actuation.
+- Deliverables: docs/testing.md (unit vs HIL, how to run each, the safety
+  gate), CLAUDE.md Testing and Commands updated.
+
+### Step 8: HIL test suite for the controller
+*Depends on: Steps 6 and 7. Hardware: **actuating. Ask the user first**
+(suggest wheels off the ground) before each session that uses
+`--actuation-ok`.*
+
+Each test deploys the build, starts the controller, sends stimulus with
+drivectl and checks the capture:
+
+- Startup: the first motor write is zero speed; the servo PWM reads 50 Hz
+  with the centre pulse width.
+- Servo: commanded angles give the expected pulse widths (±a few µs);
+  out-of-limit commands get clamped; period 20 ms ±1 %.
+- Motor I²C: commanded speed gives the expected register bytes at the control
+  rate; the differential is right while turning.
+- Failsafe timeout: stop the stimulus. Measure the time from the last command
+  packet to the zero-speed write plus centre pulse on the capture, and assert
+  ≤ timeout + one tick.
+- Network loss: block the UDP port on the board (an nft rule) in the middle
+  of the stream. The test expects the safe state and, after unblocking, a
+  recovery only on a fresh command.
+- Exit: SIGTERM leads to the safe state on the capture.
+- Feedback: encoder totals and `supply_mv` in FEEDBACK match the I²C reads in
+  the capture.
+- The report shows measured values next to the limits.
+
+### Step 9: Service, crash safety, hardening
+*Depends on: Step 8. Hardware: actuating for the crash tests. Ask first.*
+
+- `packaging/drive-controller.init`: a procd init script with respawn, and
+  install steps in docs/getting-started.md.
+- Crash path: after SIGKILL, the sysfs PWM keeps running and the motor board
+  probably keeps its last speed (from Step 0). Measure this with a HIL test.
+  Mitigations:
+  - procd respawn → the startup safe state; measure the latency.
+  - A small `ExecStop`/procd stop hook that writes the safe state
+    independently.
+  - Optionally the hardware watchdog `/dev/watchdog`.
+  - Document what risk remains, and suggest a hardware kill option to the user
+    (for example a GPIO-held motor power enable with a pull-down).
+- Binary size and memory budget: report the stripped size and RSS on the board;
+  add a size check to the build.
+- Soak test (actuating, optional): 30 min of streaming commands with random
+  packet drops. No missed timeouts, stable RSS.
+
+### Step 10: Docs pass and handoff to the bridge repo
+*Depends on: Step 9. Hardware: none.*
+
+- Make README.md and docs/ match reality: architecture.md (the protocol TODO
+  becomes a link to protocol.md), getting-started.md end to end,
+  configuration.md, testing.md.
+- Fill in CLAUDE.md conventions: naming, error handling (results instead of
+  exceptions on the hot path), and the HIL safety gate.
+- docs/protocol.md gets a "For bridge implementers" section: expected rates,
+  units, how to compute odometry from encoder totals, and drivectl.py as the
+  reference implementation.
+
+---
+
+## Dependency and parallelism map
+
+```
+0 ─▶ 1 ─┬─▶ 2 ─┐
+        ├─▶ 3 ─▶ 4 ─┤
+        ├─▶ 5 ─────┼─▶ 6 ─┐
+        └─▶ 7 ─────────────┴─▶ 8 ─▶ 9 ─▶ 10
+```
+Steps 2, 3, 5 and 7 can run at the same time after Step 1. Step 4 follows
+Step 3.
+
+## Verification (whole project)
+
+- Host: `ctest` passes with no hardware attached (CI-able). The fake-HAL
+  end-to-end test drives the binary over real UDP.
+- Target: the cross build produces a stripped MIPS binary within the size
+  budget, and it starts on the board via procd.
+- Dev bed: `pytest hil -m passive` runs unattended. `pytest hil
+  --actuation-ok` (after the user approves) shows the servo pulse widths,
+  motor I²C bytes, failsafe latency and network-loss behaviour within the
+  limits.

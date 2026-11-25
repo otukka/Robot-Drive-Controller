@@ -14,6 +14,7 @@ steering servo, and sends wheel encoder feedback and status back to the PC.
 - [Wiring](docs/wiring.md): pin assignments and power
 - [Getting started](docs/getting-started.md): build, deploy, run
 - [Configuration](docs/configuration.md): network and vehicle parameters
+- [Diagrams](docs/diagrams.md): C4 architecture diagrams and how to render them
 
 ## License
 

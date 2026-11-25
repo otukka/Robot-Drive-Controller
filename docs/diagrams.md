@@ -1,0 +1,34 @@
+# Diagrams
+
+Architecture diagrams are [C4](https://c4model.com/) models written in
+[PlantUML](https://plantuml.com/) with the
+[C4-PlantUML](https://github.com/plantuml-stdlib/C4-PlantUML) library. They are
+rendered with Docker, so the only thing you need installed is Docker.
+
+| Diagram | C4 level | Source | Rendered |
+|---|---|---|---|
+| System context | 1 | [context.puml](diagrams/context.puml) | [context.svg](diagrams/context.svg) |
+| Containers | 2 | [container.puml](diagrams/container.puml) | [container.svg](diagrams/container.svg) |
+| Controller components | 3 | [component.puml](diagrams/component.puml) | [component.svg](diagrams/component.svg) |
+
+## Rendering
+
+```sh
+scripts/render-diagrams.sh                         # all diagrams
+scripts/render-diagrams.sh docs/diagrams/container.puml   # one diagram
+```
+
+The script runs the pinned `plantuml/plantuml` image (version set in the
+script) with no network access. C4-PlantUML comes from PlantUML's bundled
+stdlib (`!include <C4/C4_Container>`), so nothing is downloaded at render time.
+Each `.puml` file renders to an `.svg` with the same name next to it.
+
+## Conventions
+
+- One diagram per `.puml` file in `docs/diagrams/`. The `@startuml` name
+  matches the file name.
+- Commit the rendered `.svg` together with its `.puml` source, so the docs show
+  the diagram without a render step. Re-render after every source change.
+- Embed diagrams in the topic docs with a relative image link, e.g.
+  `![Containers](diagrams/container.svg)`.
+- Mark parts that don't exist yet as planned, as the component diagram does.

@@ -1,14 +1,12 @@
 # Architecture
 
-```
-     ROS 2 PC                              Omega2S                          chassis
-┌──────────────────┐   Wi-Fi /    ┌────────────────────┐
-│ ROS 2 nodes      │   Ethernet   │ network interface  │
-│ (nav, teleop...) │◀────────────▶│ drive controller   │── I²C or PWM ▶ motor driver ──▶ rear motors
-│ bridge node      │  commands ▶  │ steering control   │── PWM ──────▶ steering servo
-└──────────────────┘  ◀ feedback  │ odometry, failsafe │◀── encoders ─ rear motors
-                                  └────────────────────┘
-```
+![System context](diagrams/context.svg)
+
+![Containers](diagrams/container.svg)
+
+The planned internals of the controller are in the
+[component diagram](diagrams/component.svg). Diagram sources and how to render
+them: [diagrams.md](diagrams.md).
 
 The Omega2S doesn't run a full ROS 2 stack. With a MIPS CPU and 128 MB of RAM it
 is too small. ROS 2 runs on the PC, and the controller talks to it over the

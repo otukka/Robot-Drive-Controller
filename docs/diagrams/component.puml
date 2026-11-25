@@ -1,0 +1,37 @@
+@startuml component
+' C4 level 3: components inside the drive-controller executable (planned layout)
+!include <C4/C4_Component>
+
+title Components: drive-controller (planned)
+
+Container_Ext(bridge, "Bridge node / drivectl.py", "UDP client")
+System_Ext(motor_drv, "Hiwonder motor driver", "I²C 0x34")
+System_Ext(servo, "Steering servo", "50 Hz PWM")
+ContainerDb_Ext(conf, "drive-controller.conf", "key=value file")
+
+Container_Boundary(app, "drive-controller") {
+  Component(controller, "Controller", "app/", "poll() loop over UDP socket, timerfd tick and signalfd. Applies the command or the safe state each tick.")
+  Component(protocol, "Protocol codec", "protocol/", "Wire format encode and decode. No allocation.")
+  Component(watchdog, "Command watchdog", "safety/", "Deadline from the last valid command. Expiry forces the safe state.")
+  Component(ackermann, "Ackermann control", "control/", "Speed and steering angle to servo angle and per-wheel speeds, with limits")
+  Component(config, "Config parser", "config/", "Typed getters, defaults, range checks")
+  Component(motor, "HiwonderMotorDriver", "drivers/", "Wheel speeds, encoder totals, supply voltage, stop()")
+  Component(steer, "SteeringServo", "drivers/", "Angle to pulse width, clamping, centre()")
+  Component(hal, "HAL", "hal/", "I2cBus, PwmChannel, Clock interfaces with Linux implementations. Fakes for unit tests.")
+}
+
+Rel(bridge, controller, "Packets", "UDP")
+Rel(controller, protocol, "Decodes commands, encodes feedback")
+Rel(controller, watchdog, "Feeds on valid command, checks each tick")
+Rel(controller, ackermann, "Command")
+Rel(controller, config, "Loads at startup")
+Rel(config, conf, "Reads")
+Rel(controller, motor, "Wheel speeds, stop")
+Rel(controller, steer, "Angle, centre")
+Rel(motor, hal, "I2cBus")
+Rel(steer, hal, "PwmChannel")
+Rel(hal, motor_drv, "ioctl(I2C_RDWR)")
+Rel(hal, servo, "/sys/class/pwm")
+
+SHOW_LEGEND()
+@enduml

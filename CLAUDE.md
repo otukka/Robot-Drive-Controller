@@ -36,7 +36,13 @@ TODO
 # Deploy: TODO
 # Format: clang-format -i <files>
 # Lint:   TODO
+# Diagrams: scripts/render-diagrams.sh   (Docker; PlantUML + C4)
 ```
+
+- Diagrams: write architecture diagrams as C4-PlantUML sources in
+  `docs/diagrams/`, render them with `scripts/render-diagrams.sh`, and commit
+  the `.svg` next to its `.puml`. Don't hand-draw ASCII diagrams for new
+  architecture docs. See [docs/diagrams.md](docs/diagrams.md).
 
 ## Conventions
 
