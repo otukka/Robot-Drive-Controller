@@ -39,7 +39,8 @@ Details:
   chassis._
 - **Motor driver:** one YX-4055AM driver chip per channel. See
   [motor-driver.md](motor-driver.md).
-- **Motor power:** _TODO: negotiated PD voltage._
+- **Motor power:** the USB-C PD battery gives 12 V at the motor driver's
+  main input (metered, 2026-11-29).
 
 Sources:
 

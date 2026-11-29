@@ -15,17 +15,18 @@ The ROS 2 bridge node lives in a **separate repo**. This repo owns the protocol
 spec and a small Python reference client, so we can test without ROS.
 
 The dev bed has the robot hardware, a Saleae Logic Pro 8 run by Logic 2 on this
-PC, and SSH key access to the Omega2S. Logic 2 offers two ways to control it:
+PC, and SSH key access to the Omega2S. Logic 2 is controlled through its
+**MCP server** (experimental, `http://127.0.0.1:10530`). Agents use it for
+ad-hoc captures and debugging while they develop. Set it up with
+`claude mcp add --transport http logic2 http://127.0.0.1:10530`. The pytest
+HIL suite calls the same server over plain HTTP JSON-RPC. The
+`logic2-automation` gRPC API is not used (user decision, 2026-11-29).
 
-- **The Logic 2 MCP server** (experimental, `http://127.0.0.1:10530`). Agents
-  use it for ad-hoc captures and debugging while they develop. Set it up with
-  `claude mcp add --transport http logic2 http://127.0.0.1:10530`.
-- **The `logic2-automation` Python gRPC API** (port 10430). The pytest HIL
-  suite uses it, because a scripted API gives repeatable pass/fail checks.
-
-The motor power comes from a USB-C PD battery. The Hiwonder board's
-"battery voltage" register therefore reads the PD output rail, not the
-battery's charge. The plan calls it the **supply voltage** (`supply_mv`).
+The motor power comes from a USB-C PD battery (12 V at the driver). The
+Hiwonder board's "battery voltage" register was expected to read that rail,
+but Step 0 found it reads about 4.22 V whatever the main input does. The
+plan still calls it the **supply voltage** (`supply_mv`), but it can't
+detect a flat or unplugged motor supply. See docs/motor-driver.md.
 Hardware-in-the-loop (HIL) tests are separate from the unit tests and opt-in.
 Unit tests run on the host with fakes and never need the device.
 
@@ -66,7 +67,7 @@ src/
   app/        controller (event loop), main.cpp
 tests/unit/   doctest tests; tests/unit/fakes/ (FakeI2cBus, FakePwm, FakeClock)
 tools/        drivectl.py: reference UDP client, stdlib only
-hil/          pytest + logic2-automation HIL suite, devbed.example.toml
+hil/          pytest HIL suite (Saleae via Logic 2 MCP), devbed.example.toml
 packaging/    procd init script, default config
 scripts/      deploy.sh
 docs/         protocol.md, dev-bed.md, testing.md + the existing docs
@@ -110,17 +111,13 @@ Design choices that hold across all steps:
 - Ask the user: which Omega2S pins carry the servo PWM and I²C, the Saleae
   channel for each signal (SDA, SCL, servo PWM, spares), and the encoder PPR,
   wheelbase, track width, wheel diameter and servo pulse range, if known.
-- Saleae, both ways in:
-  - MCP: ask the user to enable the MCP server in Logic 2 (Settings >
-    Automation) and register it with `claude mcp add`. Then list the server's
-    tools and record their names and what they can do in docs/dev-bed.md,
-    because Saleae's docs don't list them. Do a passive capture through MCP
-    while running the I²C read above, and check that the decoded I²C shows a
-    read of 0x34.
-  - gRPC: check that `logic2-automation` connects on port 10430 and sees the
-    Logic Pro 8.
-  - Check whether MCP and gRPC can be enabled at the same time, and record the
-    answer.
+- Saleae: ask the user to enable the MCP server in Logic 2 (Settings >
+  Automation) and register it with `claude mcp add`. Then list the server's
+  tools and record their names and what they can do in docs/dev-bed.md,
+  because Saleae's docs don't list them. Do a passive capture through MCP
+  while running the I²C read above, and check that the decoded I²C shows a
+  read of 0x34. (The gRPC checks were dropped on 2026-11-29: the HIL suite
+  uses MCP.)
 - Deliverables: fill the TODOs in docs/hardware.md and docs/wiring.md. Add
   docs/dev-bed.md (Saleae channel map, SSH host, safety rule) and
   docs/motor-driver.md (register map, timeout behaviour). Link both from
@@ -256,8 +253,12 @@ in Step 8.*
 *Depends on: Step 1, plus Step 0 (channel map). Can run in parallel with
 Steps 2–6. Hardware: passive captures and read-only I²C only.*
 
-- `hil/`: a pytest project (`requirements.txt`: `logic2-automation`,
-  `pytest`). `hil/devbed.example.toml` is committed. The local `devbed.toml`
+- `hil/`: a pytest project (`requirements.txt`: `pytest` only). It drives
+  Logic 2 through the MCP server's HTTP JSON-RPC with the standard library
+  (`urllib`), as described in docs/dev-bed.md. At session start, check that
+  `tools/list` matches the tool names and arguments the suite relies on, and
+  fail with a clear message if it doesn't. `hil/devbed.example.toml` is
+  committed. The local `devbed.toml`
   (SSH host, Saleae channels, sample rate, voltage threshold) is gitignored.
 - Library parts:
   - Capture helper: timed capture with a configured channel set, an I²C
@@ -269,8 +270,8 @@ Steps 2–6. Hardware: passive captures and read-only I²C only.*
   `actuating` tests are skipped unless pytest gets `--actuation-ok`, and
   agents must ask the user before passing it. Put this rule in
   docs/testing.md and the CLAUDE.md Testing section.
-- MCP stays a development tool. Agents use it to look at signals and debug
-  failing HIL tests, but pass/fail checks live only in the pytest suite.
+- Agents also use MCP directly to look at signals and debug failing HIL
+  tests, but pass/fail checks live only in the pytest suite.
 - First passive test: start a capture, run the `hal-probe` supply-voltage read
   (Step 3), or `i2cget`, over SSH, and check that the decoded I²C transaction
   hits 0x34 at the expected register. This proves the Saleae pipeline end to
@@ -300,7 +301,7 @@ drivectl and checks the capture:
   recovery only on a fresh command.
 - Exit: SIGTERM leads to the safe state on the capture.
 - Feedback: encoder totals and `supply_mv` in FEEDBACK match the I²C reads in
-  the capture.
+  the capture. (`supply_mv` doesn't follow the motor supply; see Context.)
 - The report shows measured values next to the limits.
 
 ### Step 9: Service, crash safety, hardening

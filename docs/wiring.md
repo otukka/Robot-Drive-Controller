@@ -41,7 +41,7 @@ The Omega2S GPIOs are 3.3 V and **not 5 V tolerant**.
   | Eval board 5V | Level shifter HV, and the driver's IIC `5V` pin (its pull-up supply) |
   | Eval board 3.3V | Level shifter LV |
   | Omega SCL (4) / SDA (5) | Level shifter LV side |
-  | Level shifter HV side | Driver SCL / SDA (swapped on V1.2 boards, see below) |
+  | Level shifter HV side | Driver SCL / SDA (labels swapped on V1.2 boards, see below) |
   | GND | Common |
 
   Before tying the driver's `5V` pin to the eval board's 5V, check that it
@@ -60,20 +60,21 @@ From Hiwonder's driver introduction PDF:
 | V1.3 | Labels fixed. PWR LED steadily lit when working normally |
 | V1.4 | The serial header's `5V` pin became NC. **PWR LED flickers when working normally** |
 
-The dev-bed board's version: _TODO_.
+The dev-bed board is **V1.4**: the silkscreen labels are correct, and a
+flickering PWR LED is normal.
 
 ### Bring-up notes (2026-11-25)
 
 Seen on the dev-bed driver before the PDF above was found, with the IIC
 `5V` pin unconnected and later feeding the shifter's HV side:
 
-- the PWR LED blinked (normal if the board is V1.4)
+- the PWR LED blinked (normal on V1.4)
 - the input voltage (5, 9, 12 V) appeared on the IIC `5V`, SDA and SCL
   pins on a meter (leakage through the `5V` pin's diodes, see above)
 - the line labelled SDA was held at 0 V whenever the board was powered,
   with no short to GND (open circuit unpowered), and clock pulses didn't
-  free it. _TODO: re-check with correct wiring; possibly the V1.2 label
-  swap_
+  free it. The board is V1.4, so it wasn't the V1.2 label swap. The most
+  likely cause is the unpowered `5V` pull-up pin (see below)
 - through the level shifter, a read "succeeded" but returned `0x0000`,
   because a held-low SDA looks like ACK plus all-zero data
 - the Omega2S rebooted once, unexplained, during the rewiring
@@ -147,7 +148,8 @@ all, and a 1 s timeout on every transfer.
 ## Power
 
 - Power the motors from the USB-C PD battery through the motor driver's power
-  input. The driver's supply-voltage register reads this rail.
+  input (12 V on the dev bed). The driver's supply-voltage register doesn't
+  read this rail (see [motor-driver.md](motor-driver.md#supply-voltage)).
 - Power the servo from its own 6–8.4 V supply, not from the Omega2S.
 - Give the Omega2S its own supply, as Hiwonder recommends for the Raspberry Pi.
 - Connect all grounds together.

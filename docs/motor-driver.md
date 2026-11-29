@@ -29,10 +29,10 @@ decoded on both sides: the driver ACKs at 0x34. Register 0x00 returned
 2 bytes `7a 10` (0x107a = 4218, read as mV: 4.22 V), and 4216 mV on a
 second run. Register 0x3C returned 16 bytes, all zero after power-up.
 
-4.22 V is about the eval board's 5 V (4.59 V on the shifter's HV side)
-minus a diode drop. So the driver may have been running from its IIC `5V`
-pin with its main input unpowered. _TODO: read the register with main power
-on and compare it with a meter on the main input, to confirm the mV unit._
+Those reads were taken with the main input unpowered. Read again with
+12 V on the main input (metered, 2026-11-29), register 0x00 gave `7e 10`,
+`81 10` and `7e 10` (4222–4225 mV). So the value doesn't change with the
+main input. See [Supply voltage](#supply-voltage).
 
 [product]: https://www.hiwonder.com/products/4-channel-encoder-motor-driver
 [drive]: https://drive.google.com/drive/folders/1ZIbMQo2R2YOgqYN3d9nTgIqJnxlGbR8m
@@ -63,7 +63,8 @@ on and compare it with a meter on the main input, to confirm the mV unit._
 
 The four-value registers hold one value per motor, M1..M4 in order.
 
-- **0 `ADC_BAT`:** supply voltage of the motor rail, in mV. See
+- **0 `ADC_BAT`:** "battery voltage" in mV, per the sources. On the dev
+  bed it doesn't follow the main input. See
   [Supply voltage](#supply-voltage). Sources: PX4 (size, unit), PDF, HW
   (address).
 - **20 `MOTOR_TYPE`:** see [Motor type codes](#motor-type-codes-register-20).
@@ -139,11 +140,31 @@ the HIL bed (the test turns the motors) and covers the mitigations.
 
 ## Supply voltage
 
-Register 0 reads the rail that powers the motor outputs. Hiwonder calls it
-"battery voltage", but on this robot the motors run from a USB-C PD battery,
-so the register reads the **PD output rail**, not the battery's charge. The
-controller reports it as `supply_mv`. A value well below the negotiated PD
-voltage means PD negotiation failed, the pack is off, or a cable is loose.
+Hiwonder and PX4 describe register 0 as the battery voltage in mV. **On the
+dev bed (V1.4 board) it doesn't read the main input.** Measured on
+2026-11-29:
+
+| Main input (meter) | Register 0 |
+|--------------------|------------|
+| Unpowered | 4216–4218 mV |
+| 12 V | 4222–4225 mV |
+
+The board has no power switch. With 12 V on the main input, the IIC `5V`
+pin still measured 4.6–5 V, so the main input doesn't back-feed the eval
+board's 5 V rail.
+
+4.22 V is about the IIC `5V` pin's rail (4.59 V on the shifter's HV side)
+minus a diode drop. So register 0 most likely reads the supply pin of the
+driver board's MCU, fed from the IIC `5V` pin. Whether the main input is
+wired to an ADC at all is not known, and no documented register reads it.
+
+Consequences:
+
+- The register can't detect a flat or unplugged motor supply. With main
+  power off, it still reads a normal-looking value.
+- The controller reports it as `supply_mv`, but the value describes the
+  driver MCU's supply, not the motor rail.
+- A read of `0x0000` still means a bus fault (see [Electrical](#electrical)).
 
 ## Electrical
 

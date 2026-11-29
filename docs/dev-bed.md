@@ -59,10 +59,11 @@ so use it for bring-up and for when the network is down.
 | CH0 | I²C SCL, Omega side of the level shifter (GPIO4) | Omega2S ↔ motor driver |
 | CH1 | I²C SDA, Omega side of the level shifter (GPIO5) | Omega2S ↔ motor driver |
 | CH2 | Steering servo PWM (GPIO18, PWM0) | Omega2S → servo |
-| CH3 | I²C SDA, driver side of the level shifter | Optional, for checking the shifter |
-| CH4–CH7 | Spare | |
+| CH3–CH7 | Spare, not connected | |
 
-_TODO: put driver-side SCL on CH4 if both driver-side lines are needed._
+To check the level shifter, clip the driver-side SDA and SCL onto spare
+channels (for example CH3 and CH4) and capture them as analog. They idle at
+the IIC `5V` pin's voltage (4.59 V on 2026-11-29).
 
 During driver bring-up (2026-11-29), CH2 was on driver-side SCL. It moved
 back to the servo PWM afterwards.
@@ -80,9 +81,12 @@ and 10 MS/s or more leaves margin. That also resolves the servo pulse width to
 
 ## Logic 2 automation
 
-Logic 2 has two automation interfaces. We use both.
+Logic 2 has two automation interfaces: an MCP server and a Python gRPC API
+(`logic2-automation`, port 10430). The dev bed uses only the MCP server,
+both for ad-hoc debugging and for the pytest HIL suite. The gRPC server can
+stay disabled.
 
-### MCP server (ad-hoc debugging from Claude Code)
+### MCP server
 
 - Experimental. Enable it in Logic 2 under Settings > Automation. It listens on
   `http://127.0.0.1:10530`.
@@ -156,17 +160,28 @@ analyser and a decode of the raw edges agreed. The read fails at once with a
 NACK, as expected with no device present. This proves that capture, decode
 and export work end to end.
 
-### Python gRPC API (HIL test suite)
+### Scripted use (HIL test suite)
 
-- The [`logic2-automation`](https://saleae.github.io/logic2-automation/)
-  package, on port 10430. Enable it in Logic 2 under Settings > Automation.
-- The pytest HIL suite (Step 7) uses it, because a scripted API gives
-  repeatable pass/fail checks.
-- Status: _not set up yet (2026-11-25). `logic2-automation` is not installed
-  on the dev PC._
+The HIL suite talks to the MCP server directly: one JSON-RPC `tools/call`
+per HTTP POST, using only the Python standard library. A shell equivalent:
 
-### Both at once
+```sh
+curl -s -X POST http://127.0.0.1:10530 \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
+       "params":{"name":"get_devices","arguments":{}}}'
+```
 
-_TODO: check whether the MCP server and the gRPC server can be enabled at the
-same time. On 2026-11-25 only MCP was enabled: port 10530 listens, 10430
-doesn't._
+The reply carries the tool's result twice: as JSON text in
+`result.content[0].text`, and parsed in `result.structuredContent`.
+
+Checked on 2026-11-29: a scripted timed capture (`start_capture`,
+`wait_capture`, `export_raw_data_csv`, `close_capture`) with analog on CH0,
+CH1 and CH3 at 781.25 kS/s worked this way.
+
+The MCP server is experimental and Saleae doesn't document its tools, so a
+Logic 2 update can change them. The tool list above is from server
+`saleae-logic2` 2.4.50.
+After updating Logic 2, compare `tools/list` with it before trusting HIL
+results.
