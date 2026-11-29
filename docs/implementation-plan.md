@@ -338,12 +338,8 @@ drivectl and checks the capture:
 
 ## Dependency and parallelism map
 
-```
-0 ─▶ 1 ─┬─▶ 2 ─┐
-        ├─▶ 3 ─▶ 4 ─┤
-        ├─▶ 5 ─────┼─▶ 6 ─┐
-        └─▶ 7 ─────────────┴─▶ 8 ─▶ 9 ─▶ 10
-```
+![Step dependencies](diagrams/step-dependencies.svg)
+
 Steps 2, 3, 5 and 7 can run at the same time after Step 1. Step 4 follows
 Step 3.
 

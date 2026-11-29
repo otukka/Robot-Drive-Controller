@@ -1,0 +1,42 @@
+@startuml step-dependencies
+' Dependency map of the implementation-plan steps (docs/implementation-plan.md).
+' An arrow A --> B means step B depends on step A.
+left to right direction
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  RoundCorner 8
+  BackgroundColor #F5F7FA
+  BorderColor #5A6B7D
+}
+skinparam ArrowColor #5A6B7D
+
+title Implementation plan: step dependencies
+
+rectangle "**Step 0**\nDev bed bring-up" as s0
+rectangle "**Step 1**\nBuild system,\ntoolchain, tests" as s1
+rectangle "**Step 2**\nProtocol spec\nand codec" as s2
+rectangle "**Step 3**\nHAL interfaces\nand fakes" as s3
+rectangle "**Step 4**\nMotor and servo\ndrivers" as s4
+rectangle "**Step 5**\nAckermann control\nand config" as s5
+rectangle "**Step 6**\nWatchdog and\ncontroller app" as s6
+rectangle "**Step 7**\nHIL harness\n(passive)" as s7
+rectangle "**Step 8**\nHIL test suite" as s8
+rectangle "**Step 9**\nService, crash safety,\nhardening" as s9
+rectangle "**Step 10**\nDocs pass and\nbridge handoff" as s10
+
+s0 --> s1
+s1 --> s2
+s1 --> s3
+s1 --> s5
+s1 --> s7
+s3 --> s4
+s2 --> s6
+s4 --> s6
+s5 --> s6
+s6 --> s8
+s7 --> s8
+s8 --> s9
+s9 --> s10
+
+@enduml

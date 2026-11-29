@@ -4,12 +4,16 @@ Architecture diagrams are [C4](https://c4model.com/) models written in
 [PlantUML](https://plantuml.com/) with the
 [C4-PlantUML](https://github.com/plantuml-stdlib/C4-PlantUML) library. They are
 rendered with Docker, so the only thing you need installed is Docker.
+Diagrams that aren't architecture, such as the implementation-plan step
+dependencies, are plain PlantUML in the same directory and render the same
+way.
 
 | Diagram | C4 level | Source | Rendered |
 |---|---|---|---|
 | System context | 1 | [context.puml](diagrams/context.puml) | [context.svg](diagrams/context.svg) |
 | Containers | 2 | [container.puml](diagrams/container.puml) | [container.svg](diagrams/container.svg) |
 | Controller components | 3 | [component.puml](diagrams/component.puml) | [component.svg](diagrams/component.svg) |
+| Implementation step dependencies | – | [step-dependencies.puml](diagrams/step-dependencies.puml) | [step-dependencies.svg](diagrams/step-dependencies.svg) |
 
 ## Rendering
 
