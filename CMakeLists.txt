@@ -20,6 +20,7 @@ endif()
 option(DRIVE_BUILD_TESTS "Build the host unit tests" ${_drive_tests_default})
 option(DRIVE_STATIC_LIBSTDCXX "Link libstdc++ statically (the board has no libstdcpp6)"
        ${CMAKE_CROSSCOMPILING})
+option(DRIVE_BUILD_DEBUG_TOOLS "Build the debug tools (hal-probe), which aren't shipped" ON)
 
 # Warnings for project sources only, not for fetched dependencies.
 add_library(drive_warnings INTERFACE)

@@ -16,6 +16,8 @@ steering servo, and sends wheel encoder feedback and status back to the PC.
 - [drivectl](docs/drivectl.md): command-line client for driving and testing
   without ROS
 - [Wiring](docs/wiring.md): pin assignments and power
+- [HAL](docs/hal.md): I²C, PWM and clock interfaces, their Linux
+  implementations, the test fakes and the `hal-probe` tool
 - [Motor driver](docs/motor-driver.md): Hiwonder I²C register map and
   timeout behaviour
 - [Dev bed](docs/dev-bed.md): SSH, Saleae setup and channel map, hardware

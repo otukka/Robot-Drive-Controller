@@ -30,8 +30,11 @@ cmake/        toolchain-omega2s.cmake (OpenWrt SDK cross toolchain)
 docker/       Dockerfile for the build container
 src/          drive_core library + drive-controller executable
   app/        main.cpp, version
+  debug/      hal-probe: read-only I2C check tool, not shipped
+  hal/        I2cBus, PwmChannel, Clock interfaces + Linux implementations
   protocol/   UDP wire format codec and session/seq rules (pure)
 tests/unit/   Catch2 unit tests (host only)
+  fakes/      FakeI2cBus, FakePwm, FakeClock (record calls, inject errors)
 tests/tools/  Python unittest for tools/ (run by CTest)
 tools/        drivectl.py: reference UDP client, stdlib only
 scripts/      docker-build, setup-sdk, deploy, board-packages,
@@ -39,7 +42,7 @@ scripts/      docker-build, setup-sdk, deploy, board-packages,
 docs/         project documentation
 ```
 
-Later steps add `src/hal`, `drivers`, `control`, `safety`, `config`, plus
+Later steps add `src/drivers`, `control`, `safety`, `config`, plus
 `tools/teleop.py`, `hil/` and `packaging/`. See
 [docs/implementation-plan.md](docs/implementation-plan.md).
 
@@ -55,6 +58,7 @@ Later steps add `src/hal`, `drivers`, `control`, `safety`, `config`, plus
 #   Board scripts take root@<board> or $DRIVE_BOARD; the bench board is in docs/dev-bed.md
 # Format: clang-format -i <files>
 # Lint:   TODO
+# I2C probe (read-only): /tmp/hal-probe supply|encoders|read REG N   (docs/hal.md)
 # Drive client: tools/drivectl.py [--host H] ping|drive|stop|estop|reset   (docs/drivectl.md)
 #   drive, stop and reset move or unlatch the robot when the controller runs: ask first
 # Diagrams: scripts/render-diagrams.sh   (Docker; PlantUML + C4)
@@ -87,6 +91,9 @@ Later steps add `src/hal`, `drivers`, `control`, `safety`, `config`, plus
     trailing `\`.
   - Run `scripts/check-line-length.sh` on changed files before finishing a
     task.
+- CMake: every source folder has its own `CMakeLists.txt`, added from its
+  parent with `add_subdirectory()`. A folder under `src/` adds its sources
+  to `drive_core` with `target_sources()` and defines its own executables.
 - _TODO: naming, error handling_
 - Commit messages: a short one-line description. End with a `Co-Authored-By:`
   trailer crediting the AI agent that helped, e.g.
@@ -102,6 +109,9 @@ Later steps add `src/hal`, `drivers`, `control`, `safety`, `config`, plus
   centred) on startup, on exit, and when commands time out, including after
   network loss.
 - Keep dependencies and binary size small. The target is resource-constrained.
+- `hal-probe` must stay read-only: no I²C write command and no PWM use, so
+  it can run on the board without asking. Put anything that writes in a
+  separate tool.
 - [docs/protocol.md](docs/protocol.md) is the spec the bridge repo implements.
   When the wire format changes, update the spec, its Examples bytes, the C++
   codec, `tools/drivectl.py` and both golden-bytes tests together, and bump

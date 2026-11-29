@@ -9,11 +9,17 @@ FetchContent_Declare(Catch2
     DOWNLOAD_EXTRACT_TIMESTAMP ON)
 FetchContent_MakeAvailable(Catch2)
 
+add_subdirectory(fakes)
+
 add_executable(unit_tests
+    test_hal_fakes.cpp
+    test_hal_linux.cpp
+    test_hal_text.cpp
     test_protocol_codec.cpp
     test_protocol_session.cpp
     test_version.cpp)
-target_link_libraries(unit_tests PRIVATE drive_core Catch2::Catch2WithMain drive_warnings)
+target_link_libraries(unit_tests
+    PRIVATE drive_core drive_fakes Catch2::Catch2WithMain drive_warnings)
 target_include_directories(unit_tests PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
 # Register each TEST_CASE as its own CTest test.

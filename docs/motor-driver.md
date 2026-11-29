@@ -153,6 +153,11 @@ The board has no power switch. With 12 V on the main input, the IIC `5V`
 pin still measured 4.6–5 V, so the main input doesn't back-feed the eval
 board's 5 V rail.
 
+Read again later on 2026-11-29 with `hal-probe supply` and with
+`i2cget`, the register gave 11975 mV (`c7 2e`), close to the 12 V input.
+What was different from the readings above isn't recorded. _TODO: find out
+which reading is the normal one, with the main input on and off._
+
 4.22 V is about the IIC `5V` pin's rail (4.59 V on the shifter's HV side)
 minus a diode drop. So register 0 most likely reads the supply pin of the
 driver board's MCU, fed from the IIC `5V` pin. Whether the main input is

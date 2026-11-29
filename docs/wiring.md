@@ -97,10 +97,16 @@ From Onion's
   dev-bed board on 2026-11-25.
 - GPIO18 must be muxed to PWM: `omega2-ctrl gpiomux set pwm0 pwm`. The mux
   setting doesn't survive a reboot, so the init script (Step 9) must set it.
+  After a boot, `omega2-ctrl gpiomux get` shows `Group pwm0 - pwm [gpio]`
+  (the brackets mark the current setting), and no channel is exported.
 - Channels 2 and 3 (GPIO20/21) are spare PWM outputs on the Omega2S.
 
 Muxing a pin doesn't move anything. Enabling the PWM channel under
 `/sys/class/pwm/` drives the servo (see [dev-bed.md](dev-bed.md)).
+
+The controller's `SysfsPwm` (see [hal.md](hal.md#pwmchannel)) exports the
+channel itself if needed, but doesn't set the mux. Without the mux, the PWM
+runs internally and GPIO18 outputs nothing.
 
 Sysfs sequence (values in ns):
 

@@ -103,6 +103,10 @@ libstdc++ linked statically). It writes two binaries:
 - `bin/drive-controller`: unstripped, for `addr2line` on crash addresses
 - `bin/drive-controller.stripped`: what goes onto the board
 
+It also builds the `hal-probe` debug tool in the same two forms. It isn't
+deployed or shipped; see [hal.md](hal.md#hal-probe). Configure with
+`-DDRIVE_BUILD_DEBUG_TOOLS=OFF` to leave it out.
+
 `file` should report `ELF 32-bit LSB executable, MIPS, MIPS32 rel2`,
 dynamically linked against `/lib/ld-musl-mipsel-sf.so.1`.
 
