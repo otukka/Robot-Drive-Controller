@@ -24,6 +24,7 @@ rectangle "**Step 7**\nHIL harness\n(passive)" as s7
 rectangle "**Step 8**\nHIL test suite" as s8
 rectangle "**Step 9**\nService, crash safety,\nhardening" as s9
 rectangle "**Step 10**\nDocs pass and\nbridge handoff" as s10
+rectangle "**Step 11**\nPS5 controller\nteleop" as s11
 
 s0 --> s1
 s1 --> s2
@@ -38,5 +39,8 @@ s6 --> s8
 s7 --> s8
 s8 --> s9
 s9 --> s10
+s2 --> s11
+s6 ..> s11 : end-to-end\ncheck
+s8 ..> s11 : drive the\nreal robot
 
 @enduml

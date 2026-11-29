@@ -12,7 +12,8 @@ controller for the Omega2S that:
 - fails safe: on startup, on exit, on timeout and on network loss
 
 The ROS 2 bridge node lives in a **separate repo**. This repo owns the protocol
-spec and a small Python reference client, so we can test without ROS.
+spec, a small Python reference client and a PS5 controller teleop tool, so we
+can test and drive the robot without ROS.
 
 The dev bed has the robot hardware, a Saleae Logic Pro 8 run by Logic 2 on the
 development PC, and SSH key access to the Omega2S. Logic 2 is controlled through
@@ -67,6 +68,8 @@ src/
   app/        controller (event loop), main.cpp
 tests/unit/   Catch2 tests; tests/unit/fakes/ (FakeI2cBus, FakePwm, FakeClock)
 tools/        drivectl.py: reference UDP client, stdlib only
+              teleop.py: PS5 controller teleop, stdlib only
+              drive_protocol.py: codec shared by both
 hil/          pytest HIL suite (Saleae via Logic 2 MCP), devbed.example.toml
 packaging/    procd init script, default config
 scripts/      deploy.sh
@@ -335,6 +338,77 @@ drivectl and checks the capture:
 - docs/protocol.md gets a "For bridge implementers" section: expected rates,
   units, how to compute odometry from encoder totals, and drivectl.py as the
   reference implementation.
+- If Step 11 is done, check docs/teleop.md against the final protocol and
+  config too.
+
+### Step 11: PS5 controller teleop for testing
+*Depends on: Step 2 (codec, drivectl.py). The fake-HAL end-to-end check needs
+Step 6. Driving the real robot comes after Step 8. Can run in parallel with
+Steps 3–10. Hardware: **actuating when used on the robot. Ask the user first**
+(suggest wheels off the ground for the first session).*
+
+A PS5 controller (DualSense) is connected to the PC by USB or Bluetooth.
+`tools/teleop.py` reads it and drives the robot over the UDP protocol, with no
+ROS involved. It is a test and bench tool, not the production control path.
+With ROS, teleop goes through the `joy` node and the bridge in the other repo.
+
+- Input: Linux evdev (`/dev/input/event*`, the kernel `hid-playstation`
+  driver), read with the standard library (`struct`, `fcntl`, `select`). No
+  `python-evdev` or `pygame`. Find the gamepad by device name and skip the
+  DualSense's separate touchpad and motion-sensor nodes, or take `--device`.
+  Read the axis ranges with `EVIOCGABS` instead of hard-coding them.
+- Shared codec: move the encode and decode code out of drivectl.py into
+  `tools/drive_protocol.py`, and have both tools import it. Don't keep two
+  copies.
+- Default mapping (change it with flags if the user wants something else):
+  - Left stick Y = speed, analog: up is forward, down is reverse.
+  - Right stick X = steering, analog.
+  - **L1 and R1 are hold-to-drive buttons and pick the speed range.** Hold
+    L1 to drive slow (default 25 % of `--max-speed`, set with
+    `--slow-speed`). Hold R1 to drive fast (up to `--max-speed`). If both
+    are held, slow wins. If neither is held, every command is STOP.
+  - Circle = e-stop: sends STOP and latches. Options clears the latch, but
+    only while the left stick is centred.
+  - Deadzone on both sticks; optional expo on speed and steering.
+  - Output in protocol units: speed in mm/s, steering angle in mrad, clamped
+    to `--max-speed` and `--max-steer`. The defaults are low.
+- Send loop: a fixed rate (default 20 Hz, at least the protocol's 10 Hz),
+  independent of input events, with `select()` on the evdev fd and the UDP
+  socket. Send DRIVE while armed and STOP otherwise. The controller's
+  watchdog stays the real failsafe; teleop's STOP is the fast path.
+- Safety behaviour:
+  - Arming: when L1 or R1 is pressed, keep sending STOP until the left
+    stick has been back in its deadzone. Pressing the button with the stick
+    already pushed doesn't make the robot jump. This also holds at startup.
+  - Gamepad lost (read error, `ENODEV`, Bluetooth dropped, battery flat):
+    send STOP a few times, then wait for the gamepad to come back. It must
+    be re-armed as at startup.
+  - Ctrl-C, SIGTERM and any exception: send STOP before exiting.
+- Status line in the terminal: armed or e-stop, slow or fast, commanded
+  speed and steering, and from FEEDBACK the wheel speeds, encoder totals and
+  status flags (`TIMEOUT`, `NO_MOTOR_POWER`). Also the link state: RTT from
+  PING/PONG and feedback packets lost.
+- Structure for testing: keep the input-to-command mapping a pure function
+  (input state + config → DRIVE or STOP) and keep evdev parsing apart from
+  the device I/O.
+- Unit tests (stdlib `unittest`, added to CTest, no gamepad needed): L1 and
+  R1 released → STOP; L1 → slow range, R1 → fast range, both → slow;
+  deadzones; full forward and reverse; full lock left and right; e-stop latch
+  and clear; arming with the stick pushed; gamepad loss → STOP; evdev event
+  parsing from recorded bytes.
+- End to end without hardware (after Step 6): a `--replay <file>` input
+  source drives the fake-HAL host binary over real UDP. Check that DRIVE
+  arrives while L1 or R1 is held, and that STOP arrives when both are
+  released and on replayed gamepad loss.
+- Deliverables: `tools/teleop.py`, `tools/drive_protocol.py`, the tests,
+  docs/teleop.md (pairing over Bluetooth or USB, read access to
+  `/dev/input/event*`, button map, safety behaviour, flags), a link from
+  README.md and a Commands line in CLAUDE.md.
+- Acceptance: the unit tests and the replay end-to-end test pass in `ctest`.
+  On the bench, after the user approves: the wheels stop within one control
+  tick of releasing L1 or R1; switching the gamepad off stops the robot (by
+  teleop's STOP, or by the controller timeout at the latest); Ctrl-C stops
+  it.
 
 ---
 
@@ -343,7 +417,8 @@ drivectl and checks the capture:
 ![Step dependencies](diagrams/step-dependencies.svg)
 
 Steps 2, 3, 5 and 7 can run at the same time after Step 1. Step 4 follows
-Step 3.
+Step 3. Step 11 can start after Step 2. Its end-to-end check waits for
+Step 6, and driving the real robot waits for Step 8.
 
 ## Verification (whole project)
 
@@ -355,3 +430,5 @@ Step 3.
   --actuation-ok` (after the user approves) shows the servo pulse widths,
   motor I²C bytes, failsafe latency and network-loss behaviour within the
   limits.
+- Teleop: with the user's approval, the robot drives from the PS5 controller,
+  and it stops when L1 and R1 are released, on gamepad loss and on Ctrl-C.
