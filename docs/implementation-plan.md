@@ -58,7 +58,7 @@ CMakeLists.txt
 cmake/toolchain-omega2s.cmake     OpenWrt SDK cross toolchain
 src/
   protocol/   wire format encode/decode (pure)
-  hal/        I2cBus, PwmChannel and Clock interfaces, plus Linux implementations
+  hal/        I2cBus, PwmChannel and Clock interfaces, Linux implementations
   drivers/    hiwonder_motor_driver, steering_servo
   control/    ackermann (cmd → wheel speeds and servo angle)
   safety/     command_watchdog
@@ -94,9 +94,9 @@ Design choices that hold across all steps:
 ### Step 0: Dev bed bring-up and hardware facts
 *Depends on: nothing. Hardware: read-only, plus a few user-assisted items.*
 
-- Over SSH, collect: `/etc/openwrt_release`, kernel version, `opkg list-installed`
-  (is `libstdcpp` there?), `/dev/i2c-*`, `/sys/class/pwm/`, and the current
-  pin mux (`omega2-ctrl gpiomux get`).
+- Over SSH, collect: `/etc/openwrt_release`, kernel version,
+  `opkg list-installed` (is `libstdcpp` there?), `/dev/i2c-*`,
+  `/sys/class/pwm/`, and the current pin mux (`omega2-ctrl gpiomux get`).
 - Read-only I²C check: is 0x34 present? Read the supply-voltage register
   (Hiwonder calls it "battery voltage"). Use reads only. Expect the PD rail
   voltage.
@@ -201,8 +201,8 @@ on hardware, after asking.*
   (closed-loop register, clamped), read encoder totals, read supply voltage,
   `stop()`. If the supply drops below a configured threshold, set a
   `NO_MOTOR_POWER` status flag. That catches a failed PD negotiation, a
-  switched-off pack or a loose cable. Retry and error counting on I²C failure. When a write fails, the
-  error gets reported.
+  switched-off pack or a loose cable. Retry and error counting on I²C
+  failure. When a write fails, the error gets reported.
 - `SteeringServo`: 50 Hz output. Maps angle to pulse width from the configured
   centre, left/right limits and pulse range, and clamps to the limits.
   `centre()` sets the steering to centre.

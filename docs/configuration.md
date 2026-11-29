@@ -8,4 +8,5 @@ _TODO: config file location and format._
 
 ## Vehicle
 
-- _TODO: servo centre and limits, max speed, encoder counts per revolution, wheelbase_
+- _TODO: servo centre and limits, max speed, encoder counts per revolution,
+  wheelbase_

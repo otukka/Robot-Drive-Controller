@@ -18,8 +18,9 @@ only; don't duplicate them here.
 
 - Language: C++, C++17 at minimum. Don't use features that need a newer
   standard unless the project's minimum is raised.
-- Toolchain: OpenWrt SDK cross-compiler for the Omega2S (`mipsel-openwrt-linux-musl-g++`).
-  See [docs/getting-started.md](docs/getting-started.md).
+- Toolchain: OpenWrt SDK cross-compiler for the Omega2S
+  (`mipsel-openwrt-linux-musl-g++`). See
+  [docs/getting-started.md](docs/getting-started.md).
 
 ## Repository layout
 
@@ -38,6 +39,7 @@ TODO
 # Lint:   TODO
 # Diagrams: scripts/render-diagrams.sh   (Docker; PlantUML + C4)
 # Board packages vs factory image: scripts/board-packages.sh [root@<board>]
+# Line length: scripts/check-line-length.sh [files]
 ```
 
 - Diagrams: write architecture diagrams as C4-PlantUML sources in
@@ -48,7 +50,23 @@ TODO
 ## Conventions
 
 - Code style: format all C++ sources with `clang-format`, using the repo's
-  [.clang-format](.clang-format). Run it on changed files before finishing a task.
+  [.clang-format](.clang-format). Run it on changed files before finishing a
+  task.
+- Line length: keep docs and code readable in a plain editor or terminal,
+  without horizontal scrolling or soft wrap.
+  - Markdown prose and lists: wrap at 80 columns.
+  - Markdown tables: keep each row at 100 columns or less. When a cell needs
+    more than a short phrase, keep the table to short facts and move the
+    detail into a list or paragraph below it, or use a list instead of a
+    table.
+  - Long URLs: use reference-style links (`[text][name]`, with
+    `[name]: https://...` at the end of the section or file). Only those
+    definition lines may run past the limit.
+  - Code (C++, shell, PlantUML, fenced code blocks in docs): 100 columns, the
+    `.clang-format` `ColumnLimit`. In PlantUML, split long macro calls with a
+    trailing `\`.
+  - Run `scripts/check-line-length.sh` on changed files before finishing a
+    task.
 - _TODO: naming, error handling_
 - Commit messages: a short one-line description. End with a `Co-Authored-By:`
   trailer crediting the AI agent that helped, e.g.

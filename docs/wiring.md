@@ -6,7 +6,9 @@ the Omega2S needs only I²C to the driver and one PWM output for the servo.
 GPIO4/5 (I²C) and GPIO18 (PWM0) have been checked on the dev bed with the
 Saleae. The motor driver is wired through a level shifter and answers on
 I²C (2026-11-29). The servo is not connected yet. Pin locations:
-[Omega2S Eval Board pinout](https://onion.io/wp-content/uploads/2025/01/omega2s-eval-board-pinout.svg).
+[Omega2S Eval Board pinout][pinout].
+
+[pinout]: https://onion.io/wp-content/uploads/2025/01/omega2s-eval-board-pinout.svg
 
 | Omega2S pin | Signal | Chassis connection |
 |-------------|--------|--------------------|
@@ -16,14 +18,15 @@ I²C (2026-11-29). The servo is not connected yet. Pin locations:
 | GND | Ground | Motor driver IIC GND, servo ground (black), Saleae ground |
 
 The motor driver's IIC `5V` pin is an **input**: the host supplies 5 V there
-for the driver's I²C pull-ups. Hiwonder's
-[driver introduction PDF](https://drive.google.com/drive/folders/1ZIbMQo2R2YOgqYN3d9nTgIqJnxlGbR8m)
+for the driver's I²C pull-ups. Hiwonder's [driver introduction PDF][drive]
 (p. 4–5) says so, and explains that diodes on this pin make a meter read
 the main input voltage there when nothing drives it ("no current actually
 passes through it"). So it can't power anything, including the level
 shifter's HV side. The pin table in the same PDF still says "5V DC output",
 which is wrong. Feed it from the eval board's 5V instead (see the table
 below).
+
+[drive]: https://drive.google.com/drive/folders/1ZIbMQo2R2YOgqYN3d9nTgIqJnxlGbR8m
 
 ## Logic levels
 
@@ -44,6 +47,8 @@ The Omega2S GPIOs are 3.3 V and **not 5 V tolerant**.
   Before tying the driver's `5V` pin to the eval board's 5V, check that it
   is only leakage: with the driver powered, load the pin with 10 kΩ to GND.
   The reading should collapse towards 0 V.
+- **Servo PWM:** a 3.3 V signal into the servo. _TODO: confirm the LD-1501MG
+  accepts a 3.3 V signal level (most digital servos do)._
 
 ### Driver board versions
 
@@ -78,8 +83,6 @@ feeding the shifter's HV side and the driver's `5V` pin). All four lines
 idle high: 3.27 V on the Omega side, 4.59 V on the driver side. Reads of
 registers 0x00 and 0x3C work, so GPIO4/5 survived. See
 [motor-driver.md](motor-driver.md).
-- **Servo PWM:** a 3.3 V signal into the servo. _TODO: confirm the LD-1501MG
-  accepts a 3.3 V signal level (most digital servos do)._
 
 ## PWM setup on the Omega2S
 

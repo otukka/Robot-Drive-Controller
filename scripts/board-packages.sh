@@ -20,8 +20,10 @@ names() { grep '^Package:' "$1" | cut -d' ' -f2 | sort; }
 names "$ROM" > /tmp/.pk_rom
 names "$NOW" > /tmp/.pk_now
 
-echo "# firmware: $(. /etc/openwrt_release; echo "$DISTRIB_RELEASE $DISTRIB_REVISION"), kernel $(uname -r)"
-echo "# factory image: $(wc -l < /tmp/.pk_rom) packages, installed now: $(wc -l < /tmp/.pk_now)"
+. /etc/openwrt_release
+echo "# firmware: $DISTRIB_RELEASE $DISTRIB_REVISION, kernel $(uname -r)"
+echo "# factory image: $(wc -l < /tmp/.pk_rom) packages," \
+    "installed now: $(wc -l < /tmp/.pk_now)"
 echo "# added since flashing (package version how):"
 grep -vxFf /tmp/.pk_rom /tmp/.pk_now | while read -r p; do
     awk -v p="$p" '

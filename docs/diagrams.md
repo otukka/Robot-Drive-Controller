@@ -8,18 +8,27 @@ Diagrams that aren't architecture, such as the implementation-plan step
 dependencies, are plain PlantUML in the same directory and render the same
 way.
 
-| Diagram | C4 level | Source | Rendered |
-|---|---|---|---|
-| System context | 1 | [context.puml](diagrams/context.puml) | [context.svg](diagrams/context.svg) |
-| Containers | 2 | [container.puml](diagrams/container.puml) | [container.svg](diagrams/container.svg) |
-| Controller components | 3 | [component.puml](diagrams/component.puml) | [component.svg](diagrams/component.svg) |
-| Implementation step dependencies | – | [step-dependencies.puml](diagrams/step-dependencies.puml) | [step-dependencies.svg](diagrams/step-dependencies.svg) |
+| Diagram               | C4 level | Source and rendered SVG |
+|-----------------------|----------|-------------------------|
+| System context        | 1 | [context.puml][ctx], [context.svg][ctx-svg] |
+| Containers            | 2 | [container.puml][ctr], [container.svg][ctr-svg] |
+| Controller components | 3 | [component.puml][cmp], [component.svg][cmp-svg] |
+| Implementation steps  | – | [step-dependencies.puml][dep], [step-dependencies.svg][dep-svg] |
+
+[ctx]: diagrams/context.puml
+[ctx-svg]: diagrams/context.svg
+[ctr]: diagrams/container.puml
+[ctr-svg]: diagrams/container.svg
+[cmp]: diagrams/component.puml
+[cmp-svg]: diagrams/component.svg
+[dep]: diagrams/step-dependencies.puml
+[dep-svg]: diagrams/step-dependencies.svg
 
 ## Rendering
 
 ```sh
-scripts/render-diagrams.sh                         # all diagrams
-scripts/render-diagrams.sh docs/diagrams/container.puml   # one diagram
+scripts/render-diagrams.sh                               # all diagrams
+scripts/render-diagrams.sh docs/diagrams/container.puml  # one diagram
 ```
 
 The script runs the pinned `plantuml/plantuml` image (version set in the

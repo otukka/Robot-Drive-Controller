@@ -6,12 +6,17 @@ title System context: Robot-Drive-Controller
 
 Person(operator, "Operator", "Teleoperates the robot or runs autonomous missions")
 
-System_Ext(ros_pc, "ROS 2 PC", "Navigation, teleop and the bridge node (bridge lives in a separate repo)")
-System(controller, "Drive controller", "C++17 on the Onion Omega2S. Turns drive commands into motor and servo outputs, reports feedback, fails safe.")
-System_Ext(chassis, "Ackermann chassis", "Hiwonder I²C motor driver with rear motors and encoders, plus the steering servo")
+System_Ext(ros_pc, "ROS 2 PC", \
+  "Navigation, teleop and the bridge node (bridge lives in a separate repo)")
+System(controller, "Drive controller", \
+  "C++17 on the Onion Omega2S. Turns drive commands into motor and servo outputs, reports \
+  feedback, fails safe.")
+System_Ext(chassis, "Ackermann chassis", \
+  "Hiwonder I²C motor driver with rear motors and encoders, plus the steering servo")
 
 Rel(operator, ros_pc, "Commands", "ROS 2 tools")
-BiRel(ros_pc, controller, "Drive commands / feedback and status", "Custom UDP protocol over Wi-Fi or Ethernet")
+BiRel(ros_pc, controller, "Drive commands / feedback and status", \
+  "Custom UDP protocol over Wi-Fi or Ethernet")
 Rel(controller, chassis, "Wheel speeds, steering angle", "I²C, PWM")
 Rel(chassis, controller, "Encoder totals, supply voltage", "I²C")
 

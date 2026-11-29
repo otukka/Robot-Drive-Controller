@@ -27,7 +27,11 @@ opkg install kmod-pwm-mediatek-ramips
 
 | Package | Version | Why | Added on the dev bed |
 |---------|---------|-----|----------------------|
-| `kmod-pwm-mediatek-ramips` | 5.15.150-1 | Hardware PWM driver (`pwmchip0`) for the steering servo. Not in the factory image. From Onion's `onion_core` feed, so it must match the kernel build | 2026-11-25 |
+| `kmod-pwm-mediatek-ramips` | 5.15.150-1 | PWM driver for the servo | 2026-11-25 |
+
+`kmod-pwm-mediatek-ramips` is the hardware PWM driver (`pwmchip0`) for the
+steering servo. It isn't in the factory image. It comes from Onion's
+`onion_core` feed, so it must match the kernel build.
 
 _TODO (Step 1): if the controller is linked against the shared libstdc++,
 add `libstdcpp6` here. It isn't in the factory image. On the dev-bed board

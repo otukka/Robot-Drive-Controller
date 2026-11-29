@@ -5,17 +5,23 @@
 title Containers: Robot-Drive-Controller
 
 System_Boundary(pc, "ROS 2 PC") {
-  Container(ros_nodes, "ROS 2 nodes", "ROS 2", "Navigation, teleop. Publish cmd_vel or AckermannDrive.")
-  Container(bridge, "Bridge node", "ROS 2 node, separate repo", "Translates between ROS 2 topics and the UDP protocol. Computes odometry.")
-  Container(drivectl, "drivectl.py", "Python, stdlib only", "Reference UDP client for testing without ROS")
+  Container(ros_nodes, "ROS 2 nodes", "ROS 2", \
+    "Navigation, teleop. Publish cmd_vel or AckermannDrive.")
+  Container(bridge, "Bridge node", "ROS 2 node, separate repo", \
+    "Translates between ROS 2 topics and the UDP protocol. Computes odometry.")
+  Container(drivectl, "drivectl.py", "Python, stdlib only", \
+    "Reference UDP client for testing without ROS")
 }
 
 System_Boundary(omega, "Onion Omega2S") {
-  Container(app, "drive-controller", "C++17 executable, procd service", "Single-threaded poll() loop: protocol, Ackermann control, command watchdog")
-  ContainerDb(conf, "drive-controller.conf", "key=value file", "Network, vehicle and servo parameters")
+  Container(app, "drive-controller", "C++17 executable, procd service", \
+    "Single-threaded poll() loop: protocol, Ackermann control, command watchdog")
+  ContainerDb(conf, "drive-controller.conf", "key=value file", \
+    "Network, vehicle and servo parameters")
 }
 
-System_Ext(motor_drv, "Hiwonder motor driver", "I²C 0x34. Closed-loop wheel speed, encoder totals, supply voltage.")
+System_Ext(motor_drv, "Hiwonder motor driver", \
+  "I²C 0x34. Closed-loop wheel speed, encoder totals, supply voltage.")
 System_Ext(servo, "Steering servo", "50 Hz PWM")
 
 Rel(ros_nodes, bridge, "Drive commands / odometry", "ROS 2 topics")
