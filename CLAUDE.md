@@ -37,6 +37,7 @@ TODO
 # Format: clang-format -i <files>
 # Lint:   TODO
 # Diagrams: scripts/render-diagrams.sh   (Docker; PlantUML + C4)
+# Board packages vs factory image: scripts/board-packages.sh [root@<board>]
 ```
 
 - Diagrams: write architecture diagrams as C4-PlantUML sources in
@@ -63,7 +64,19 @@ TODO
   centred) on startup, on exit, and when commands time out, including after
   network loss.
 - Keep dependencies and binary size small. The target is resource-constrained.
-- Don't run code that drives motors on real hardware without asking first.
+- Don't run anything that can move the servo or turn a motor on real hardware
+  without asking first: starting the controller binary (its startup centres
+  the servo), any write to the motor driver (`i2cset`, `i2ctransfer` with
+  data), enabling or changing a PWM channel, or HIL tests with
+  `--actuation-ok`. Read-only commands and passive Saleae captures need no
+  approval. See [docs/dev-bed.md](docs/dev-bed.md).
+- Track board packages: whenever you install or remove an opkg package on the
+  Omega2S, record it in [docs/board-setup.md](docs/board-setup.md) in the same
+  task (name, version, why, date), and mark whether the controller needs it.
+  Check with `scripts/board-packages.sh` before and after.
 - Don't stage files (`git add`) or create git commits unless explicitly asked.
 - Don't write a monolithic README. Put documentation in `docs/`, one file per
   topic, and keep README.md a short intro with links to those files.
+- `docs/` is for human readers only. Don't put instructions addressed to
+  agents there (approval rules, "ask first", workflow obligations). Write
+  docs as neutral facts and procedures, and put agent rules in this file.

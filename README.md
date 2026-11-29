@@ -12,7 +12,10 @@ steering servo, and sends wheel encoder feedback and status back to the PC.
 - [Hardware](docs/hardware.md): chassis and controller board specs
 - [Architecture](docs/architecture.md): system overview, PC link, failsafe
 - [Wiring](docs/wiring.md): pin assignments and power
+- [Motor driver](docs/motor-driver.md): Hiwonder I²C register map and timeout behaviour
+- [Dev bed](docs/dev-bed.md): SSH, Saleae setup and channel map, hardware safety rule
 - [Getting started](docs/getting-started.md): build, deploy, run
+- [Board setup](docs/board-setup.md): packages the controller needs on the Omega2S, and what is installed
 - [Configuration](docs/configuration.md): network and vehicle parameters
 - [Diagrams](docs/diagrams.md): C4 architecture diagrams and how to render them
 

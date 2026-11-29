@@ -1,0 +1,43 @@
+# Board setup
+
+What has to be installed or changed on a stock Omega2S for the controller to
+run. Firmware and hardware facts are in [hardware.md](hardware.md).
+
+## Checking the board
+
+```sh
+scripts/board-packages.sh [root@<board>]
+```
+
+This compares the live opkg database with the factory one in `/rom`, and lists
+every package added or removed since flashing. Each is marked `user`
+(installed by hand) or `auto` (pulled in as a dependency). It is read-only.
+
+Baseline: Ω-ware 23.05.3 (OpenWrt 23.05.3 r23809-234f1a2efa), kernel
+5.15.150. The factory image has 148 packages.
+
+## Required by the controller
+
+Install these on a fresh board:
+
+```sh
+opkg update
+opkg install kmod-pwm-mediatek-ramips
+```
+
+| Package | Version | Why | Added on the dev bed |
+|---------|---------|-----|----------------------|
+| `kmod-pwm-mediatek-ramips` | 5.15.150-1 | Hardware PWM driver (`pwmchip0`) for the steering servo. Not in the factory image. From Onion's `onion_core` feed, so it must match the kernel build | 2026-11-25 |
+
+_TODO (Step 1): if the controller is linked against the shared libstdc++,
+add `libstdcpp6` here. It isn't in the factory image. On the dev-bed board
+it is only there as a dependency of an unrelated package, so don't rely on
+it being present._
+
+## Notes
+
+- The board's clock starts at the firmware build date and is set by NTP once
+  the network is up. Install times recorded before NTP sync are wrong. For
+  example, the PWM module shows 2025-10-23 in the opkg database.
+- `omega2-ctrl gpiomux` settings don't survive a reboot. The init script
+  (Step 9) sets the mux. See [wiring.md](wiring.md).
