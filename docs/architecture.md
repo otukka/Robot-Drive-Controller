@@ -19,16 +19,21 @@ The controller speaks a lightweight custom protocol. A bridge node on the PC
 translates between that protocol and ROS 2 topics, so the controller has no ROS
 dependencies. micro-ROS on the Omega2S is not an option.
 
-_TODO: define the protocol (UDP recommended) and message format._
+The protocol runs over UDP, by default on port 5005. The spec is
+[protocol.md](protocol.md), and [drivectl.md](drivectl.md) describes the
+reference command-line client.
 
 ## Messages
 
-**PC → controller:** velocity and steering commands (e.g. from `cmd_vel` or
-`ackermann_msgs/AckermannDrive`).
+**PC → controller:** `DRIVE` (speed in mm/s and steering angle in mrad, e.g.
+from `cmd_vel` or `ackermann_msgs/AckermannDrive`), `STOP` and `PING`.
 
-**Controller → PC:** wheel encoder counts or odometry, plus status.
+**Controller → PC:** `FEEDBACK` (encoder totals, measured wheel speeds,
+supply reading, status flags) and `PONG`. The PC computes odometry from the
+encoder totals.
 
 ## Failsafe
 
 The controller stops the motors and centres the steering when commands stop
-arriving within a timeout. This also covers a dropped Wi-Fi link.
+arriving within a timeout (default 300 ms). This also covers a dropped Wi-Fi
+link. See [protocol.md](protocol.md#command-timeout).

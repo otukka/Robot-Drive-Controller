@@ -10,7 +10,8 @@
 - Linux x86-64 build host with either:
   - Docker (the build container has everything else), or
   - CMake 3.21 or newer, a C++17 host compiler (for the unit tests), `make`,
-    `curl`, `xz` and `clang-format`, for a native build
+    `curl`, `xz`, `clang-format` and Python 3.7 or newer, for a native build
+- Python 3.7 or newer on the PC that runs [drivectl](drivectl.md)
 - Internet access the first time, for the SDK and for Catch2 (fetched by
   CMake)
 
@@ -39,10 +40,10 @@ directly, and the two never share a CMake cache. Paths in the container's
 `compile_commands.json` start with `/work`, so point editor tooling at a
 native build.
 
-The image is Ubuntu 24.04, with CMake 3.28, GCC 13 and clang-format 18, so
-every developer builds and formats with the same versions. It keeps only the
-cross toolchain from the SDK (about 280 MB of its 850 MB). The image is
-about 1 GB in all, mostly GCC, CMake and clang-format.
+The image is Ubuntu 24.04, with CMake 3.28, GCC 13, clang-format 18 and
+Python 3.12, so every developer builds and formats with the same versions.
+It keeps only the cross toolchain from the SDK (about 280 MB of its 850 MB).
+The image is about 1 GB in all, mostly GCC, CMake and clang-format.
 
 [dockerfile]: ../docker/Dockerfile
 
@@ -83,9 +84,10 @@ cmake --build --preset host -j
 ctest --preset host
 ```
 
-This builds in `build/host/` (Debug) and runs the unit tests. They use fakes
-and need neither the board nor the Saleae. The binaries are in
-`build/host/bin/`.
+This builds in `build/host/` (Debug) and runs the unit tests: the Catch2
+tests, and the Python tests for `tools/` if CMake finds Python 3. They use
+fakes and loopback UDP, and need neither the board nor the Saleae. The
+binaries are in `build/host/bin/`.
 
 ### Cross build for the board
 

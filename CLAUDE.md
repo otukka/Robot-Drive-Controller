@@ -30,14 +30,17 @@ cmake/        toolchain-omega2s.cmake (OpenWrt SDK cross toolchain)
 docker/       Dockerfile for the build container
 src/          drive_core library + drive-controller executable
   app/        main.cpp, version
+  protocol/   UDP wire format codec and session/seq rules (pure)
 tests/unit/   Catch2 unit tests (host only)
+tests/tools/  Python unittest for tools/ (run by CTest)
+tools/        drivectl.py: reference UDP client, stdlib only
 scripts/      docker-build, setup-sdk, deploy, board-packages,
               render-diagrams, check-line-length
 docs/         project documentation
 ```
 
-Later steps add `src/protocol`, `hal`, `drivers`, `control`, `safety`,
-`config`, plus `tools/`, `hil/` and `packaging/`. See
+Later steps add `src/hal`, `drivers`, `control`, `safety`, `config`, plus
+`tools/teleop.py`, `hil/` and `packaging/`. See
 [docs/implementation-plan.md](docs/implementation-plan.md).
 
 ## Commands
@@ -52,6 +55,8 @@ Later steps add `src/protocol`, `hal`, `drivers`, `control`, `safety`,
 #   Board scripts take root@<board> or $DRIVE_BOARD; the bench board is in docs/dev-bed.md
 # Format: clang-format -i <files>
 # Lint:   TODO
+# Drive client: tools/drivectl.py [--host H] ping|drive|stop|estop|reset   (docs/drivectl.md)
+#   drive, stop and reset move or unlatch the robot when the controller runs: ask first
 # Diagrams: scripts/render-diagrams.sh   (Docker; PlantUML + C4)
 # Board packages vs factory image: scripts/board-packages.sh [root@<board>]
 # Line length: scripts/check-line-length.sh [files]
@@ -97,6 +102,10 @@ Later steps add `src/protocol`, `hal`, `drivers`, `control`, `safety`,
   centred) on startup, on exit, and when commands time out, including after
   network loss.
 - Keep dependencies and binary size small. The target is resource-constrained.
+- [docs/protocol.md](docs/protocol.md) is the spec the bridge repo implements.
+  When the wire format changes, update the spec, its Examples bytes, the C++
+  codec, `tools/drivectl.py` and both golden-bytes tests together, and bump
+  the protocol version.
 - Don't run anything that can move the servo or turn a motor on real hardware
   without asking first: starting the controller binary (its startup centres
   the servo), any write to the motor driver (`i2cset`, `i2ctransfer` with

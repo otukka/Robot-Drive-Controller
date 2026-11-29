@@ -25,6 +25,12 @@ RUN /tmp/setup-sdk.sh /opt/toolchains \
     && rm /tmp/setup-sdk.sh
 ENV OPENWRT_SDK=/opt/toolchains/openwrt-sdk-23.05.3-ramips-mt76x8_gcc-12.3.0_musl.Linux-x86_64
 
+# Python 3.12 for the tools/ tests. In its own layer after the SDK, so
+# changing it doesn't download the SDK again.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 \
+    && rm -rf /var/lib/apt/lists/*
+
 # The repo is bind-mounted and may be owned by a different uid.
 RUN git config --system --add safe.directory '*'
 

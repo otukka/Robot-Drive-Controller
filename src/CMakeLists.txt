@@ -1,6 +1,8 @@
 # drive_core: everything except main(), so unit tests can link the same code.
 add_library(drive_core STATIC
-    app/version.cpp)
+    app/version.cpp
+    protocol/codec.cpp
+    protocol/session.cpp)
 target_include_directories(drive_core
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
     PRIVATE ${CMAKE_BINARY_DIR}/generated)

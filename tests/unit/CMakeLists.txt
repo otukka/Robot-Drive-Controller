@@ -10,6 +10,8 @@ FetchContent_Declare(Catch2
 FetchContent_MakeAvailable(Catch2)
 
 add_executable(unit_tests
+    test_protocol_codec.cpp
+    test_protocol_session.cpp
     test_version.cpp)
 target_link_libraries(unit_tests PRIVATE drive_core Catch2::Catch2WithMain drive_warnings)
 target_include_directories(unit_tests PRIVATE ${CMAKE_BINARY_DIR}/generated)

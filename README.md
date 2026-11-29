@@ -11,6 +11,10 @@ steering servo, and sends wheel encoder feedback and status back to the PC.
 
 - [Hardware](docs/hardware.md): chassis and controller board specs
 - [Architecture](docs/architecture.md): system overview, PC link, failsafe
+- [Protocol](docs/protocol.md): UDP wire format and rules, the spec for the
+  ROS 2 bridge
+- [drivectl](docs/drivectl.md): command-line client for driving and testing
+  without ROS
 - [Wiring](docs/wiring.md): pin assignments and power
 - [Motor driver](docs/motor-driver.md): Hiwonder I²C register map and
   timeout behaviour
