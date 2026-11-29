@@ -1,0 +1,4 @@
+# The build image needs only the SDK setup script from the repo. The source
+# tree is bind-mounted at run time by scripts/docker-build.sh.
+*
+!scripts/setup-sdk.sh

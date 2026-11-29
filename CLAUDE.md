@@ -25,16 +25,31 @@ only; don't duplicate them here.
 ## Repository layout
 
 ```
-docs/   project documentation
-TODO
+CMakeLists.txt, CMakePresets.json   build (presets: host, omega2s)
+cmake/        toolchain-omega2s.cmake (OpenWrt SDK cross toolchain)
+docker/       Dockerfile for the build container
+src/          drive_core library + drive-controller executable
+  app/        main.cpp, version
+tests/unit/   Catch2 unit tests (host only)
+scripts/      docker-build, setup-sdk, deploy, board-packages,
+              render-diagrams, check-line-length
+docs/         project documentation
 ```
+
+Later steps add `src/protocol`, `hal`, `drivers`, `control`, `safety`,
+`config`, plus `tools/`, `hil/` and `packaging/`. See
+[docs/implementation-plan.md](docs/implementation-plan.md).
 
 ## Commands
 
 ```sh
-# Build:  TODO
-# Test:   TODO
-# Deploy: TODO
+# Build + test in Docker: scripts/docker-build.sh [cmd ...]   (output in build/docker/)
+# Native SDK (once): scripts/setup-sdk.sh && export OPENWRT_SDK=...   (prints the path)
+# Build (host):  cmake --preset host && cmake --build --preset host
+# Test:          ctest --preset host
+# Build (board): cmake --preset omega2s && cmake --build --preset omega2s
+# Deploy:        scripts/deploy.sh [root@<board>]   (copies only, doesn't start it)
+#   Board scripts take root@<board> or $DRIVE_BOARD; the bench board is in docs/dev-bed.md
 # Format: clang-format -i <files>
 # Lint:   TODO
 # Diagrams: scripts/render-diagrams.sh   (Docker; PlantUML + C4)
@@ -98,3 +113,11 @@ TODO
 - `docs/` is for human readers only. Don't put instructions addressed to
   agents there (approval rules, "ask first", workflow obligations). Write
   docs as neutral facts and procedures, and put agent rules in this file.
+- Vendor example code for Ackermann chassis control (`Arduino Version/`,
+  `STM32 Version/`) is outside the repo, at this path (one path, split over
+  two lines here):
+
+  ```
+  ~/Downloads/drive-download-20261129T115130Z-1-001/1. Tutorial/2. Development Tutorial/
+  2.2 Car Chassis Control/03 Ackerman Chassis Control/2.Program File
+  ```

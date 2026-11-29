@@ -12,6 +12,8 @@ scripts/board-packages.sh [root@<board>]
 This compares the live opkg database with the factory one in `/rom`, and lists
 every package added or removed since flashing. Each is marked `user`
 (installed by hand) or `auto` (pulled in as a dependency). It is read-only.
+The board defaults to `$DRIVE_BOARD`, as for
+[`scripts/deploy.sh`](getting-started.md#deploy).
 
 Baseline: Ω-ware 23.05.3 (OpenWrt 23.05.3 r23809-234f1a2efa), kernel
 5.15.150. The factory image has 148 packages.
@@ -33,10 +35,11 @@ opkg install kmod-pwm-mediatek-ramips
 steering servo. It isn't in the factory image. It comes from Onion's
 `onion_core` feed, so it must match the kernel build.
 
-_TODO (Step 1): if the controller is linked against the shared libstdc++,
-add `libstdcpp6` here. It isn't in the factory image. On the dev-bed board
-it is only there as a dependency of an unrelated package, so don't rely on
-it being present._
+The controller links libstdc++ statically, so it doesn't need `libstdcpp6`.
+That package isn't in the factory image. On the dev-bed board it is only
+there as a dependency of an unrelated package. The binary's run-time
+dependencies are musl `libc` and `libgcc_s` (`libgcc1`), both in the factory
+image. See [getting-started.md](getting-started.md).
 
 ## Notes
 

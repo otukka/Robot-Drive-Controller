@@ -6,11 +6,16 @@
 # shows whether each package was installed by hand ("user") or pulled in as a
 # dependency ("auto"). Read-only: it changes nothing on the board.
 #
-# Usage: scripts/board-packages.sh [ssh-host]   (default: root@192.168.0.229)
+# Usage: scripts/board-packages.sh [ssh-host]   (default: $DRIVE_BOARD)
 
 set -eu
 
-HOST="${1:-root@192.168.0.229}"
+HOST="${1:-${DRIVE_BOARD:-}}"
+
+if [ -z "$HOST" ]; then
+    echo "board-packages: no board; pass root@<board> or set DRIVE_BOARD" >&2
+    exit 1
+fi
 
 ssh -o BatchMode=yes "$HOST" sh -s <<'EOF'
 set -eu

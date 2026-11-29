@@ -1,0 +1,20 @@
+include(FetchContent)
+
+# Catch2 v3, pinned by tag and hash. Host builds only.
+set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)
+set(CATCH_INSTALL_EXTRAS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(Catch2
+    URL https://github.com/catchorg/Catch2/archive/refs/tags/v3.16.1.tar.gz
+    URL_HASH SHA256=d16bd1b8b2364918bd472cb216394acb93bde6784890df0d91bccfb3f28d777d
+    DOWNLOAD_EXTRACT_TIMESTAMP ON)
+FetchContent_MakeAvailable(Catch2)
+
+add_executable(unit_tests
+    test_version.cpp)
+target_link_libraries(unit_tests PRIVATE drive_core Catch2::Catch2WithMain drive_warnings)
+target_include_directories(unit_tests PRIVATE ${CMAKE_BINARY_DIR}/generated)
+
+# Register each TEST_CASE as its own CTest test.
+list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
+include(Catch)
+catch_discover_tests(unit_tests)

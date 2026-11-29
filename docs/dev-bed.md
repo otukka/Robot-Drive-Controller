@@ -5,7 +5,7 @@ The bench setup for developing and testing the controller on real hardware.
 | Item | Details |
 |------|---------|
 | Robot | Chassis, motor driver and Omega2S ([hardware.md](hardware.md)) |
-| Logic analyser | Saleae Logic Pro 8, run by Logic 2 on the dev PC |
+| Logic analyser | Saleae Logic Pro 8 on USB, run by Logic 2 on the same PC |
 | Board access | SSH with a key, as `root` |
 | Motor power | USB-C PD battery |
 
@@ -33,10 +33,20 @@ motors.
 |------|-------|
 | Host | `Omega-9BDF` at 192.168.0.229, over Ethernet (`eth0`) on the dev LAN |
 | User | `root` |
-| Key  | Key login works from the dev PC (checked 2026-11-25) |
+| Key  | Your public key in `/etc/dropbear/authorized_keys` on the board |
 
-The address comes from DHCP. _TODO: reserve it on the router, and add an
-`~/.ssh/config` alias._
+The address comes from DHCP. _TODO: reserve it on the router._
+
+The board scripts (`deploy.sh`, `board-packages.sh`) take the board as their
+first argument, or from `DRIVE_BOARD`:
+
+```sh
+export DRIVE_BOARD=root@192.168.0.229
+```
+
+To set up key login, append your public key to the board's
+`/etc/dropbear/authorized_keys` (over the serial console, or with the root
+password if one is set).
 
 On the board, `eth0` is the OpenWrt **`wan`** interface (DHCP client). The
 `lan` bridge (192.168.4.1) and the Wi-Fi AP `ra0` (192.168.3.1) are separate.
@@ -47,10 +57,10 @@ OpenWrt's dropbear has no SFTP server, so copy files with `scp -O`.
 
 ### Serial console
 
-The eval board's USB-C port shows up on the dev PC as a CP210x UART at
-`/dev/ttyUSB0`, 115200 8N1. It gives a root shell with no login. Your user
-needs to be in the `dialout` group. The console works without any network,
-so use it for bring-up and for when the network is down.
+The eval board's USB-C port shows up on a Linux PC as a CP210x UART, usually
+`/dev/ttyUSB0`, 115200 8N1. It gives a root shell with no login. Your user needs
+to be in the `dialout` group (on Debian and Ubuntu). The console works without
+any network, so use it for bring-up and for when the network is down.
 
 ## Saleae channel map
 

@@ -14,9 +14,9 @@ controller for the Omega2S that:
 The ROS 2 bridge node lives in a **separate repo**. This repo owns the protocol
 spec and a small Python reference client, so we can test without ROS.
 
-The dev bed has the robot hardware, a Saleae Logic Pro 8 run by Logic 2 on this
-PC, and SSH key access to the Omega2S. Logic 2 is controlled through its
-**MCP server** (experimental, `http://127.0.0.1:10530`). Agents use it for
+The dev bed has the robot hardware, a Saleae Logic Pro 8 run by Logic 2 on the
+development PC, and SSH key access to the Omega2S. Logic 2 is controlled through
+its **MCP server** (experimental, `http://127.0.0.1:10530`). Agents use it for
 ad-hoc captures and debugging while they develop. Set it up with
 `claude mcp add --transport http logic2 http://127.0.0.1:10530`. The pytest
 HIL suite calls the same server over plain HTTP JSON-RPC. The
@@ -65,7 +65,7 @@ src/
   safety/     command_watchdog
   config/     key=value config parser
   app/        controller (event loop), main.cpp
-tests/unit/   doctest tests; tests/unit/fakes/ (FakeI2cBus, FakePwm, FakeClock)
+tests/unit/   Catch2 tests; tests/unit/fakes/ (FakeI2cBus, FakePwm, FakeClock)
 tools/        drivectl.py: reference UDP client, stdlib only
 hil/          pytest HIL suite (Saleae via Logic 2 MCP), devbed.example.toml
 packaging/    procd init script, default config
@@ -129,13 +129,14 @@ Design choices that hold across all steps:
 *Depends on: Step 0, for the firmware version. Hardware: copying a binary to
 the board and running it (hello-world, no actuation).*
 
-- CMake (≥3.16) top-level project with targets: a `drive_core` static library,
-  the `drive-controller` executable and `unit_tests` (host only).
+- CMake (≥3.21, for presets) top-level project with targets: a `drive_core`
+  static library, the `drive-controller` executable and `unit_tests` (host
+  only).
 - `cmake/toolchain-omega2s.cmake` for the OpenWrt SDK matching the firmware
   (ramips/mt76x8). Set `STAGING_DIR`. Release flags: `-Os -ffunction-sections
   -fdata-sections -Wl,--gc-sections`, strip. Link libstdc++ statically, unless
   Step 0 found `libstdcpp` installed and the user prefers dynamic linking.
-- Unit tests use doctest, fetched with FetchContent at a pinned version, for
+- Unit tests use Catch2, fetched with FetchContent at a pinned version, for
   host builds only. Add a CTest entry. Turn on `-Wall -Wextra -Werror` for
   project sources.
 - `scripts/deploy.sh`: `scp -O` (OpenWrt's dropbear has no sftp) to the board.
