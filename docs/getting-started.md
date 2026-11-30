@@ -7,10 +7,10 @@
 - Serial console over USB-C, or SSH over Wi-Fi or Ethernet
   ([dev-bed.md](dev-bed.md))
 - PC with ROS 2 (_TODO: distro_) on the same network as the controller
-- Linux x86-64 build host with either:
-  - Docker (the build container has everything else), or
-  - CMake 3.21 or newer, a C++17 host compiler (for the unit tests), `make`,
-    `curl`, `xz`, `clang-format` and Python 3.7 or newer, for a native build
+- Linux x86-64 build host with Docker (the build container has everything
+  else, and the formatters always run in it), and for a native build also
+  CMake 3.21 or newer, a C++17 host compiler (for the unit tests), `make`,
+  `curl`, `xz` and Python 3.7 or newer
 - Python 3.7 or newer on the PC that runs [drivectl](drivectl.md)
 - Internet access the first time, for the SDK and for Catch2 (fetched by
   CMake)
@@ -31,7 +31,7 @@ repo, as your user:
 
 ```sh
 scripts/docker-build.sh ctest --preset host
-scripts/docker-build.sh clang-format -i src/app/main.cpp
+scripts/docker-build.sh scripts/format.sh src/app/main.cpp
 ```
 
 The container sees `build/docker/` as its `build/`, so its output is in
@@ -40,8 +40,9 @@ directly, and the two never share a CMake cache. Paths in the container's
 `compile_commands.json` start with `/work`, so point editor tooling at a
 native build.
 
-The image is Ubuntu 24.04, with CMake 3.28, GCC 13, clang-format 18 and
-Python 3.12, so every developer builds and formats with the same versions.
+The image is Ubuntu 24.04, with CMake 3.28, GCC 13, clang-format 18,
+Python 3.12 and autopep8 2.0, so every developer builds and formats with the
+same versions.
 It keeps only the cross toolchain from the SDK (about 280 MB of its 850 MB).
 The image is about 1 GB in all, mostly GCC, CMake and clang-format.
 
@@ -144,6 +145,21 @@ on the robot.
 ## Format and line length
 
 ```sh
-clang-format -i <files>
+scripts/format.sh [files]
 scripts/check-line-length.sh [files]
 ```
+
+`scripts/format.sh` formats files in place: C++ (`.h`, `.hpp`, `.cc`,
+`.cpp`) with `clang-format` and [.clang-format][clang-format-file], Python
+with `autopep8` and the `[pycodestyle]` section of [setup.cfg][setup-cfg]
+(100 columns). It skips other file types, files outside the repo and
+`build/`. Without arguments it formats every tracked C++ and Python file.
+
+The formatters run only in the build container, so every developer formats
+with the same versions; neither needs to be installed on the host.
+`scripts/format.sh` starts the existing `robot-drive-build` image itself and
+doesn't build or update it: run `scripts/docker-build.sh` once first, and
+again after changing [docker/Dockerfile](../docker/Dockerfile).
+
+[clang-format-file]: ../.clang-format
+[setup-cfg]: ../setup.cfg

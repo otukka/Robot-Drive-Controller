@@ -47,9 +47,9 @@ goal, dependencies, deliverables and acceptance criteria.
 ## Preamble for every step prompt
 
 > Read CLAUDE.md, README.md and docs/ first. Follow CLAUDE.md: C++17, no ROS
-> dependencies, keep the binary small, run clang-format on the files you change,
-> keep docs in topic files under docs/, and don't `git add` or commit. Before
-> running anything on the board that can move the servo or turn a motor
+> dependencies, keep the binary small, run scripts/format.sh on the files you
+> change, keep docs in topic files under docs/, and don't `git add` or commit.
+> Before running anything on the board that can move the servo or turn a motor
 > (including starting the controller), stop and ask the user. Read-only board
 > commands over SSH are fine. Unit tests must not need the board or the Saleae.
 

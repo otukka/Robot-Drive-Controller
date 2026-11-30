@@ -26,6 +26,8 @@ only; don't duplicate them here.
 
 ```
 CMakeLists.txt, CMakePresets.json   build (presets: host, omega2s)
+.clang-format, setup.cfg            C++ (clang-format) and Python (autopep8) style
+.claude/      settings.json: PostToolUse hook that runs scripts/format.sh
 cmake/        toolchain-omega2s.cmake (OpenWrt SDK cross toolchain)
 docker/       Dockerfile for the build container
 src/          drive_core library + drive-controller executable
@@ -39,7 +41,7 @@ tests/unit/   Catch2 unit tests (host only)
 tests/tools/  Python unittest for tools/ (run by CTest)
 tools/        drivectl.py: reference UDP client, stdlib only
 scripts/      docker-build, setup-sdk, deploy, board-packages,
-              render-diagrams, check-line-length
+              render-diagrams, check-line-length, format
 docs/         project documentation
 ```
 
@@ -57,7 +59,7 @@ Later steps add `src/control`, `safety`, `config`, plus
 # Build (board): cmake --preset omega2s && cmake --build --preset omega2s
 # Deploy:        scripts/deploy.sh [root@<board>]   (copies only, doesn't start it)
 #   Board scripts take root@<board> or $DRIVE_BOARD; the bench board is in docs/dev-bed.md
-# Format: clang-format -i <files>
+# Format: scripts/format.sh [files]   (clang-format for C++, autopep8 for Python)
 # Lint:   TODO
 # I2C probe (read-only): /tmp/hal-probe supply|encoders|read REG N   (docs/hal.md)
 # Drive client: tools/drivectl.py [--host H] ping|drive|stop|estop|reset   (docs/drivectl.md)
@@ -74,9 +76,23 @@ Later steps add `src/control`, `safety`, `config`, plus
 
 ## Conventions
 
-- Code style: format all C++ sources with `clang-format`, using the repo's
-  [.clang-format](.clang-format). Run it on changed files before finishing a
-  task.
+- Code style: format C++ with `clang-format` ([.clang-format](.clang-format))
+  and Python with `autopep8` ([setup.cfg](setup.cfg), 100 columns).
+  `scripts/format.sh [files]` runs the right one per file and skips other
+  types.
+  - A PostToolUse hook in [.claude/settings.json](.claude/settings.json) runs
+    `scripts/format.sh` on every file you change with Edit or Write. Don't
+    hand-format around it, and re-read a file before editing a region the
+    hook may have reformatted.
+  - The hook doesn't see files changed any other way (shell commands, `sed`,
+    generators, files from the Docker container). Run `scripts/format.sh` on
+    those before finishing a task.
+  - Both formatters run only in the build container (image
+    `robot-drive-build`); `scripts/format.sh` starts it itself. Always format
+    through `scripts/format.sh`, never with `clang-format` or `autopep8` on
+    the host, and don't install formatters on the host. If it reports that
+    the image is missing, run `scripts/docker-build.sh` once (it builds the
+    image, then the default build and tests).
 - Line length: keep docs and code readable in a plain editor or terminal,
   without horizontal scrolling or soft wrap.
   - Markdown prose and lists: wrap at 80 columns.
@@ -87,9 +103,9 @@ Later steps add `src/control`, `safety`, `config`, plus
   - Long URLs: use reference-style links (`[text][name]`, with
     `[name]: https://...` at the end of the section or file). Only those
     definition lines may run past the limit.
-  - Code (C++, shell, PlantUML, fenced code blocks in docs): 100 columns, the
-    `.clang-format` `ColumnLimit`. In PlantUML, split long macro calls with a
-    trailing `\`.
+  - Code (C++, Python, shell, PlantUML, fenced code blocks in docs): 100
+    columns, the `.clang-format` `ColumnLimit`. In PlantUML, split long macro
+    calls with a trailing `\`.
   - Run `scripts/check-line-length.sh` on changed files before finishing a
     task.
 - CMake: every source folder has its own `CMakeLists.txt`, added from its

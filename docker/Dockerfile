@@ -11,7 +11,7 @@ FROM ubuntu:24.04
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates clang-format cmake curl file g++ git make xz-utils \
+        ca-certificates cmake curl file g++ git make xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # OpenWrt SDK, verified against its SHA-256 by setup-sdk.sh. Only the cross
@@ -25,10 +25,12 @@ RUN /tmp/setup-sdk.sh /opt/toolchains \
     && rm /tmp/setup-sdk.sh
 ENV OPENWRT_SDK=/opt/toolchains/openwrt-sdk-23.05.3-ramips-mt76x8_gcc-12.3.0_musl.Linux-x86_64
 
-# Python 3.12 for the tools/ tests. In its own layer after the SDK, so
-# changing it doesn't download the SDK again.
+# Python 3.12 for the tools/ tests, and the formatters for scripts/format.sh:
+# clang-format for C++, autopep8 for Python. In their own layer after the SDK,
+# so changing them doesn't download the SDK again.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 \
+    && apt-get install -y --no-install-recommends \
+        clang-format python3 python3-autopep8 \
     && rm -rf /var/lib/apt/lists/*
 
 # The repo is bind-mounted and may be owned by a different uid.
