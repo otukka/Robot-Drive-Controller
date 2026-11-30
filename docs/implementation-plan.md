@@ -60,13 +60,14 @@ goal, dependencies, deliverables and acceptance criteria.
 ```
 CMakeLists.txt
 cmake/toolchain-omega2s.cmake     OpenWrt SDK cross toolchain
+external/rapidyaml                YAML parser (git submodule, pinned tag)
 src/
   protocol/   wire format encode/decode (pure)
   hal/        I2cBus, PwmChannel and Clock interfaces, Linux implementations
   drivers/    motor_driver, steering_driver
   control/    ackermann (cmd → wheel speeds and servo angle)
   safety/     command_watchdog
-  config/     key=value config parser
+  config/     YAML config reader (rapidyaml)
   app/        controller (event loop), main.cpp
 tests/unit/   Catch2 tests; tests/unit/fakes/ (FakeI2cBus, FakePwm, FakeClock)
 tools/        drivectl.py: reference UDP client, stdlib only
@@ -90,8 +91,10 @@ Design choices that hold across all steps:
   the wire format uses fixed-point integers.
 - Odometry is computed on the PC. The controller sends raw encoder totals,
   measured wheel speeds and a timestamp. This keeps target code small.
-- Config is a plain `key=value` file, by default
-  `/etc/drive-controller.conf`. No UCI or libuci dependency.
+- Config is a YAML file, by default `/etc/drive-controller.yaml`, parsed
+  with rapidyaml (git submodule in `external/`, pinned tag). No UCI or
+  libuci dependency. (User decision, 2026-11-30; it replaced a plain
+  `key=value` file.)
 
 ---
 
@@ -225,12 +228,12 @@ on hardware, after asking.*
   `v_l,r = v·(1 ∓ (T/2)·tanδ / L)`), then wheel speeds → driver units
   (pulses per 10 ms, from PPR, gear ratio and wheel diameter). Limits for
   speed, acceleration and steering.
-- `config/`: `key=value` parser with typed getters, defaults, range checks and
+- `config/`: YAML config reader with typed getters, defaults, range checks and
   clear error messages. Keys: network (port, allowlist, timeout, feedback
   rate), vehicle (wheelbase, track, wheel diameter, PPR, max speed, max
   acceleration), servo (centre, limits, pulse range, PWM chip and channel),
   and the I²C bus.
-- `packaging/drive-controller.conf`: default config. Fill
+- `packaging/drive-controller.yaml`: default config. Fill
   docs/configuration.md.
 - Unit tests: kinematics values against hand-computed cases (straight, full
   lock left and right, reverse), unit conversion, the config parser (good and

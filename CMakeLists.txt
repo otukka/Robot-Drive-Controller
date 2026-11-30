@@ -45,6 +45,22 @@ if(GIT_FOUND)
 endif()
 configure_file(src/app/version_info.h.in ${CMAKE_BINARY_DIR}/generated/version_info.h @ONLY)
 
+# rapidyaml (YAML parser for the config file), a git submodule pinned to a
+# release tag. Only the library is built: no tests, tools or install rules.
+set(_drive_ryml_dir ${CMAKE_SOURCE_DIR}/external/rapidyaml)
+if(NOT EXISTS ${_drive_ryml_dir}/CMakeLists.txt)
+    message(FATAL_ERROR "external/rapidyaml is empty. Fetch the submodule with:\n"
+                        "  git submodule update --init")
+endif()
+set(RYML_DEV OFF CACHE BOOL "" FORCE)
+set(RYML_INSTALL OFF CACHE BOOL "" FORCE)
+set(RYML_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+add_subdirectory(${_drive_ryml_dir} ${CMAKE_BINARY_DIR}/external/rapidyaml EXCLUDE_FROM_ALL)
+# Treat its headers as system headers, so -Wall -Wextra -Werror in project
+# sources doesn't apply to them.
+get_target_property(_drive_ryml_inc ryml INTERFACE_INCLUDE_DIRECTORIES)
+set_target_properties(ryml PROPERTIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_drive_ryml_inc}")
+
 add_subdirectory(src)
 
 if(DRIVE_BUILD_TESTS)

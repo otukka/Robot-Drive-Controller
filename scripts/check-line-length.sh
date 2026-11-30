@@ -5,7 +5,8 @@
 # Reference-style link definitions ("[name]: https://...") are exempt.
 # Everything else (C++, shell, PlantUML, ...): 100, the .clang-format limit.
 #
-# Usage: scripts/check-line-length.sh [file ...]   (default: all tracked files)
+# Usage: scripts/check-line-length.sh [file ...]
+#   (default: all tracked files, except the submodules under external/)
 # Exits 1 if any line is too long.
 
 set -eu
@@ -13,7 +14,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 if [ "$#" -eq 0 ]; then
-    set -- $(git ls-files | grep -vE '\.svg$|^LICENSE$')
+    set -- $(git ls-files | grep -vE '\.svg$|^LICENSE$|^external/')
 fi
 
 status=0

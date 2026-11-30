@@ -12,6 +12,9 @@ FetchContent_MakeAvailable(Catch2)
 add_subdirectory(fakes)
 
 add_executable(unit_tests
+    test_config_drive.cpp
+    test_config_file.cpp
+    test_control_ackermann.cpp
     test_drivers_motor.cpp
     test_drivers_servo.cpp
     test_hal_fakes.cpp
@@ -23,6 +26,9 @@ add_executable(unit_tests
 target_link_libraries(unit_tests
     PRIVATE drive_core drive_fakes Catch2::Catch2WithMain drive_warnings)
 target_include_directories(unit_tests PRIVATE ${CMAKE_BINARY_DIR}/generated)
+# The shipped default config, which a test checks against the built-in defaults.
+target_compile_definitions(unit_tests
+    PRIVATE DRIVE_DEFAULT_CONF="${PROJECT_SOURCE_DIR}/packaging/drive-controller.yaml")
 
 # Register each TEST_CASE as its own CTest test.
 list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)

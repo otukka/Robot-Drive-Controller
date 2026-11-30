@@ -7,7 +7,7 @@ title Components: drive-controller (planned)
 Container_Ext(bridge, "Bridge node / drivectl.py", "UDP client")
 System_Ext(motor_drv, "Hiwonder motor driver", "I²C 0x34")
 System_Ext(servo, "Steering servo", "50 Hz PWM")
-ContainerDb_Ext(conf, "drive-controller.conf", "key=value file")
+ContainerDb_Ext(conf, "drive-controller.yaml", "YAML file")
 
 Container_Boundary(app, "drive-controller") {
   Component(controller, "Controller", "app/", \
@@ -19,7 +19,8 @@ Container_Boundary(app, "drive-controller") {
     "Deadline from the last valid command. Expiry forces the safe state.")
   Component(ackermann, "Ackermann control", "control/", \
     "Speed and steering angle to servo angle and per-wheel speeds, with limits")
-  Component(config, "Config parser", "config/", "Typed getters, defaults, range checks")
+  Component(config, "Config reader", "config/", \
+    "YAML via rapidyaml. Typed getters, defaults, range checks")
   Component(motor, "MotorDriver", "drivers/", \
     "Wheel speeds, encoder totals, supply voltage, stop()")
   Component(steer, "SteeringDriver", "drivers/", "Angle to pulse width, clamping, centre()")

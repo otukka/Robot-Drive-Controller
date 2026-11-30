@@ -12,8 +12,14 @@
   CMake 3.21 or newer, a C++17 host compiler (for the unit tests), `make`,
   `curl`, `xz` and Python 3.7 or newer
 - Python 3.7 or newer on the PC that runs [drivectl](drivectl.md)
-- Internet access the first time, for the SDK and for Catch2 (fetched by
-  CMake)
+- Internet access the first time, for the SDK, the rapidyaml submodule
+  and Catch2 (fetched by CMake)
+
+## Get the source
+
+```sh
+git clone --recurse-submodules <repo-url>
+```
 
 ## Build in Docker
 

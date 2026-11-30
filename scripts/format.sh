@@ -4,7 +4,8 @@
 #
 # Usage: scripts/format.sh [file ...]   (default: all tracked C++ and Python files)
 #        scripts/format.sh --hook       (Claude Code hook: JSON on stdin, needs jq)
-# Other file types, files outside the repo and files under build/ are skipped.
+# Other file types, files outside the repo and files under build/ and
+# external/ (third-party submodules) are skipped.
 #
 # The formatters run only in the build container (image robot-drive-build), so
 # every developer formats with the same versions. The image isn't built or
@@ -34,7 +35,7 @@ for f in "$@"; do
     [ -f "$f" ] || continue
     abs=$(realpath "$f")
     case "$abs" in
-    "$root"/build/* | "$root"/build-*/*) continue ;;
+    "$root"/build/* | "$root"/build-*/* | "$root"/external/*) continue ;;
     "$root"/*.h | "$root"/*.hpp | "$root"/*.cc | "$root"/*.cpp | "$root"/*.py) ;;
     *) continue ;;
     esac

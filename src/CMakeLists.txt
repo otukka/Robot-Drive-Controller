@@ -26,6 +26,8 @@ endfunction()
 add_subdirectory(hal)
 add_subdirectory(protocol)
 add_subdirectory(drivers)
+add_subdirectory(control)
+add_subdirectory(config)
 add_subdirectory(app)
 
 # Debug tools: built next to the controller, but not part of a release.

@@ -27,7 +27,10 @@ steering servo, and sends wheel encoder feedback and status back to the PC.
 - [Getting started](docs/getting-started.md): build, deploy, run
 - [Board setup](docs/board-setup.md): packages the controller needs on the
   Omega2S, and what is installed
-- [Configuration](docs/configuration.md): network and vehicle parameters
+- [Configuration](docs/configuration.md): the config file, its format and
+  every key
+- [Control](docs/control.md): Ackermann kinematics, unit conversion and
+  limits
 - [Diagrams](docs/diagrams.md): C4 architecture diagrams and how to render
   them
 

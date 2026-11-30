@@ -1,0 +1,68 @@
+# drive-controller configuration. Installed as /etc/drive-controller.yaml.
+#
+# YAML: sections, each with its settings indented under it. Every setting is
+# optional: a missing one keeps its built-in default. This file sets each one
+# to that default. Settings, units and ranges: docs/configuration.md.
+
+network:
+  port: 5005
+  # Allowed sender IPv4 addresses, at most 8, e.g. [192.168.4.2, 192.168.3.20].
+  # Empty: any sender.
+  allowlist: []
+  # Command watchdog and session timeout.
+  command_timeout_ms: 300
+  # FEEDBACK packets per second (at most control.rate_hz).
+  feedback_hz: 20
+
+control:
+  rate_hz: 50
+
+vehicle:
+  # Wheelbase from PX4's airframe for this chassis. Track and wheel diameter
+  # are placeholders until measured (docs/hardware.md).
+  wheelbase_mm: 170
+  track_mm: 170
+  wheel_diameter_mm: 65
+  # Encoder pulses per motor-shaft revolution, and motor turns per wheel turn.
+  encoder_ppr: 44
+  gear_ratio: 30
+  max_speed_mm_s: 500
+  # Speed-up limit in mm/s per second; slowing down isn't limited. 0: off.
+  max_accel_mm_s2: 1000
+
+i2c:
+  device: /dev/i2c-0
+
+motor:
+  # Hiwonder 4-channel encoder motor driver.
+  address: 0x34
+  # 3 = JGB37-520 encoder motor.
+  type: 3
+  encoder_polarity: 0
+  # Motor port of each wheel: 0..3 for M1..M4.
+  left_channel: 0
+  right_channel: 2
+  # Negate a wheel's speed and encoder total. Not yet verified on the robot.
+  left_reversed: true
+  right_reversed: false
+  # Largest wheel speed written, encoder pulses per 10 ms (1..127).
+  max_pulses: 50
+  # Supply readings below this set NO_MOTOR_POWER. 0: off (the V1.4 board's
+  # supply register doesn't follow the motor rail).
+  min_supply_mv: 0
+  retries: 2
+
+servo:
+  # /sys/class/pwm/pwmchip<chip>/pwm<channel>; channel 0 is GPIO18.
+  pwm_chip: 0
+  pwm_channel: 0
+  period_us: 20000
+  centre_us: 1500
+  # Full lock on each side: steering angle (mrad) and the pulse that gives it.
+  # Hiwonder's +-36 degrees at 1:1 servo to steering; not measured yet.
+  left_limit_mrad: 628
+  left_us: 1900
+  right_limit_mrad: 628
+  right_us: 1100
+  min_pulse_us: 500
+  max_pulse_us: 2500

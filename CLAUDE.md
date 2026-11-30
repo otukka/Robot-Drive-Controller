@@ -32,6 +32,8 @@ cmake/        toolchain-omega2s.cmake (OpenWrt SDK cross toolchain)
 docker/       Dockerfile for the build container
 src/          drive_core library + drive-controller executable
   app/        main.cpp, version
+  config/     YAML config reader (rapidyaml), DriveConfig (all settings)
+  control/    Ackermann kinematics, unit conversion, limits
   debug/      hal-probe: read-only I2C check tool, not shipped
   drivers/    MotorDriver (I2C), SteeringDriver (PWM)
   hal/        I2cBus, PwmChannel, Clock interfaces + Linux implementations
@@ -42,11 +44,13 @@ tests/tools/  Python unittest for tools/ (run by CTest)
 tools/        drivectl.py: reference UDP client, stdlib only
 scripts/      docker-build, setup-sdk, deploy, board-packages,
               render-diagrams, check-line-length, format
+packaging/    drive-controller.yaml (default config, every setting)
+external/     git submodules: rapidyaml (pinned tag). Third-party, not ours
 docs/         project documentation
 ```
 
-Later steps add `src/control`, `safety`, `config`, plus
-`tools/teleop.py`, `hil/` and `packaging/`. See
+Later steps add `src/safety`, plus `tools/teleop.py`, `hil/` and the
+procd init script in `packaging/`. See
 [docs/implementation-plan.md](docs/implementation-plan.md).
 
 ## Commands
