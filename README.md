@@ -20,6 +20,8 @@ steering servo, and sends wheel encoder feedback and status back to the PC.
   implementations, the test fakes and the `hal-probe` tool
 - [Motor driver](docs/motor-driver.md): Hiwonder I²C register map and
   timeout behaviour
+- [Drivers](docs/drivers.md): the motor driver and steering servo drivers,
+  their settings and error handling
 - [Dev bed](docs/dev-bed.md): SSH, Saleae setup and channel map, hardware
   safety rule
 - [Getting started](docs/getting-started.md): build, deploy, run

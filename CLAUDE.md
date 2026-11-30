@@ -31,6 +31,7 @@ docker/       Dockerfile for the build container
 src/          drive_core library + drive-controller executable
   app/        main.cpp, version
   debug/      hal-probe: read-only I2C check tool, not shipped
+  drivers/    MotorDriver (I2C), SteeringDriver (PWM)
   hal/        I2cBus, PwmChannel, Clock interfaces + Linux implementations
   protocol/   UDP wire format codec and session/seq rules (pure)
 tests/unit/   Catch2 unit tests (host only)
@@ -42,7 +43,7 @@ scripts/      docker-build, setup-sdk, deploy, board-packages,
 docs/         project documentation
 ```
 
-Later steps add `src/drivers`, `control`, `safety`, `config`, plus
+Later steps add `src/control`, `safety`, `config`, plus
 `tools/teleop.py`, `hil/` and `packaging/`. See
 [docs/implementation-plan.md](docs/implementation-plan.md).
 

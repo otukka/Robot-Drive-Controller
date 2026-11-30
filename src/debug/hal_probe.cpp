@@ -5,6 +5,7 @@
 // doesn't use PWM, so it can't turn a motor or move the servo.
 
 #include "app/version.h"
+#include "drivers/hiwonder_registers.h"
 #include "hal/linux_i2c_bus.h"
 #include "hal/text.h"
 
@@ -16,11 +17,12 @@ namespace {
 
 using drive::hal::LinuxI2cBus;
 using drive::hal::Status;
+namespace hiwonder = drive::drivers::hiwonder;
 
 constexpr const char *kDefaultDevice = "/dev/i2c-0";
-constexpr std::uint8_t kDefaultAddress = 0x34;  // Hiwonder motor driver
-constexpr std::uint8_t kRegSupply = 0x00;       // ADC_BAT, u16 LE, mV
-constexpr std::uint8_t kRegEncoderTotal = 0x3C; // 4 × int32 LE
+constexpr std::uint8_t kDefaultAddress = hiwonder::kDefaultAddress;
+constexpr std::uint8_t kRegSupply = hiwonder::kRegSupply;
+constexpr std::uint8_t kRegEncoderTotal = hiwonder::kRegEncoderTotal;
 
 void print_usage(std::FILE *out) {
     std::fprintf(out,
@@ -60,12 +62,12 @@ int report_error(const char *what, std::uint8_t address, std::uint8_t reg, Statu
 }
 
 int cmd_supply(LinuxI2cBus &bus, std::uint8_t address) {
-    std::uint8_t buf[2];
+    std::uint8_t buf[hiwonder::kSupplySize];
     const Status status = bus.read_register(address, kRegSupply, buf, sizeof buf);
     if (!status.is_ok()) {
         return report_error("read", address, kRegSupply, status);
     }
-    const unsigned mv = static_cast<unsigned>(buf[0] | (buf[1] << 8));
+    const unsigned mv = hiwonder::decode_u16_le(buf);
     std::printf("supply_mv %u (bytes %02x %02x)\n", mv, buf[0], buf[1]);
     if (mv == 0) {
         // A held-low SDA looks like ACK plus all-zero data.
@@ -77,17 +79,13 @@ int cmd_supply(LinuxI2cBus &bus, std::uint8_t address) {
 }
 
 int cmd_encoders(LinuxI2cBus &bus, std::uint8_t address) {
-    std::uint8_t buf[16];
+    std::uint8_t buf[hiwonder::kEncoderTotalSize];
     const Status status = bus.read_register(address, kRegEncoderTotal, buf, sizeof buf);
     if (!status.is_ok()) {
         return report_error("read", address, kRegEncoderTotal, status);
     }
-    for (unsigned m = 0; m < 4; ++m) {
-        const std::uint8_t *p = buf + 4 * m;
-        const auto raw =
-            static_cast<std::uint32_t>(p[0]) | (static_cast<std::uint32_t>(p[1]) << 8) |
-            (static_cast<std::uint32_t>(p[2]) << 16) | (static_cast<std::uint32_t>(p[3]) << 24);
-        std::printf("M%u %ld\n", m + 1, static_cast<long>(static_cast<std::int32_t>(raw)));
+    for (unsigned m = 0; m < hiwonder::kChannels; ++m) {
+        std::printf("M%u %ld\n", m + 1, static_cast<long>(hiwonder::decode_i32_le(buf + 4 * m)));
     }
     return 0;
 }

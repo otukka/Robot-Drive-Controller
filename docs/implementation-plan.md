@@ -63,7 +63,7 @@ cmake/toolchain-omega2s.cmake     OpenWrt SDK cross toolchain
 src/
   protocol/   wire format encode/decode (pure)
   hal/        I2cBus, PwmChannel and Clock interfaces, Linux implementations
-  drivers/    hiwonder_motor_driver, steering_servo
+  drivers/    motor_driver, steering_driver
   control/    ackermann (cmd → wheel speeds and servo angle)
   safety/     command_watchdog
   config/     key=value config parser
@@ -205,13 +205,13 @@ only.*
 *Depends on: Steps 0 and 3. Hardware: none in this step. Step 8 tests these
 on hardware, after asking.*
 
-- `HiwonderMotorDriver`: init (motor type, encoder polarity), set wheel speeds
+- `MotorDriver`: init (motor type, encoder polarity), set wheel speeds
   (closed-loop register, clamped), read encoder totals, read supply voltage,
   `stop()`. If the supply drops below a configured threshold, set a
   `NO_MOTOR_POWER` status flag. That catches a failed PD negotiation, a
   switched-off pack or a loose cable. Retry and error counting on I²C
   failure. When a write fails, the error gets reported.
-- `SteeringServo`: 50 Hz output. Maps angle to pulse width from the configured
+- `SteeringDriver`: 50 Hz output. Maps angle to pulse width from the configured
   centre, left/right limits and pulse range, and clamps to the limits.
   `centre()` sets the steering to centre.
 - Unit tests against the fakes: exact bytes for each register write, clamping,

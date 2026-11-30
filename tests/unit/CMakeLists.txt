@@ -12,6 +12,8 @@ FetchContent_MakeAvailable(Catch2)
 add_subdirectory(fakes)
 
 add_executable(unit_tests
+    test_drivers_motor.cpp
+    test_drivers_servo.cpp
     test_hal_fakes.cpp
     test_hal_linux.cpp
     test_hal_text.cpp

@@ -17,6 +17,9 @@ I²C (2026-11-29). The servo is not connected yet. Pin locations:
 | GPIO18 | Steering PWM, hardware PWM channel 0 | Servo signal (white) |
 | GND | Ground | Motor driver IIC GND, servo ground (black), Saleae ground |
 
+The drive motors plug into the motor driver's motor ports: the left rear
+wheel on **M1** and the right rear wheel on **M3**. M2 and M4 are unused.
+
 The motor driver's IIC `5V` pin is an **input**: the host supplies 5 V there
 for the driver's I²C pull-ups. Hiwonder's [driver introduction PDF][drive]
 (p. 4–5) says so, and explains that diodes on this pin make a meter read

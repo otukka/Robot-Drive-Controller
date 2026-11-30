@@ -22,7 +22,8 @@ which:
   byte order for the registers it uses.
 
 Entries marked *unverified* must be confirmed with a Saleae capture before
-code relies on them.
+code relies on them. The controller's driver for the board is described in
+[drivers.md](drivers.md#motordriver).
 
 **Checked on the dev bed (2026-11-29)**, through the level shifter and
 decoded on both sides: the driver ACKs at 0x34. Register 0x00 returned
@@ -85,8 +86,10 @@ The four-value registers hold one value per motor, M1..M4 in order.
 Notes:
 
 - Hiwonder's tutorial writes speed as `int8_t[4]`, one per motor, and motors
-  on opposite sides need opposite signs to drive forward. The signs and the
-  mapping of M1..M4 to the left and right wheels are found in testing (Step 8).
+  on opposite sides need opposite signs to drive forward. On this robot the
+  left rear wheel is on M1 and the right rear wheel on M3 (see
+  [wiring.md](wiring.md)). Which sign drives each one forward is found in
+  testing (Step 8).
 - The PX4 driver always writes all four speed bytes in one transfer.
   Hiwonder's own Python driver (`chassis_control_node.py` in the Mecanum
   chassis [`control_demo.zip`][mecanum-demo])

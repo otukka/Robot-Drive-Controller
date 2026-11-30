@@ -20,9 +20,9 @@ Container_Boundary(app, "drive-controller") {
   Component(ackermann, "Ackermann control", "control/", \
     "Speed and steering angle to servo angle and per-wheel speeds, with limits")
   Component(config, "Config parser", "config/", "Typed getters, defaults, range checks")
-  Component(motor, "HiwonderMotorDriver", "drivers/", \
+  Component(motor, "MotorDriver", "drivers/", \
     "Wheel speeds, encoder totals, supply voltage, stop()")
-  Component(steer, "SteeringServo", "drivers/", "Angle to pulse width, clamping, centre()")
+  Component(steer, "SteeringDriver", "drivers/", "Angle to pulse width, clamping, centre()")
   Component(hal, "HAL", "hal/", \
     "I2cBus, PwmChannel, Clock interfaces with Linux implementations. Fakes for unit tests.")
 }
