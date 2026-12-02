@@ -418,4 +418,36 @@ void Controller::log_drop_counts() const {
                 static_cast<unsigned>(d.other_sender), static_cast<unsigned>(d.out_of_order));
 }
 
+std::uint16_t Controller::lockout_id() const {
+    return lockout_.lockout_id();
+}
+
+bool Controller::locked_out() const {
+    return lockout_.locked_out();
+}
+
+bool Controller::driving() const {
+    return driving_;
+}
+
+const DropCounts &Controller::drops() const {
+    return drops_;
+}
+
+const protocol::Session &Controller::session() const {
+    return session_;
+}
+
+const drivers::MotorDriver &Controller::motor() const {
+    return motor_;
+}
+
+const drivers::SteeringDriver &Controller::steering() const {
+    return steering_;
+}
+
+std::uint16_t Controller::tx_seq() const {
+    return tx_seq_;
+}
+
 } // namespace drive::app

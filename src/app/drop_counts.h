@@ -18,10 +18,7 @@ struct DropCounts {
     std::uint32_t other_sender = 0;    // DRIVE or STOP from a non-peer during a session
     std::uint32_t out_of_order = 0;    // DRIVE or STOP with a seq not newer than the last
 
-    std::uint32_t total() const {
-        return not_allowed + too_short + bad_magic + bad_version + unknown_type + wrong_direction +
-               bad_length + other_sender + out_of_order;
-    }
+    std::uint32_t total() const;
 };
 
 } // namespace drive::app

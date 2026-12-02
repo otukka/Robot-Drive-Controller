@@ -229,4 +229,32 @@ void MotorDriver::pause() {
     }
 }
 
+bool MotorDriver::initialised() const {
+    return initialised_;
+}
+
+WheelSpeeds MotorDriver::commanded() const {
+    return commanded_;
+}
+
+bool MotorDriver::last_command_clamped() const {
+    return clamped_;
+}
+
+std::uint16_t MotorDriver::supply_mv() const {
+    return supply_mv_;
+}
+
+bool MotorDriver::supply_low() const {
+    return supply_low_;
+}
+
+const I2cErrorCounts &MotorDriver::errors() const {
+    return errors_;
+}
+
+const MotorDriverConfig &MotorDriver::config() const {
+    return config_;
+}
+
 } // namespace drive::drivers

@@ -32,4 +32,28 @@ void ErrorList::add(unsigned line, const char *format, ...) {
     ++count_;
 }
 
+const char *ErrorList::source() const {
+    return source_;
+}
+
+std::size_t ErrorList::count() const {
+    return count_;
+}
+
+bool ErrorList::empty() const {
+    return count_ == 0;
+}
+
+std::size_t ErrorList::kept() const {
+    return count_ < kMaxErrors ? count_ : kMaxErrors;
+}
+
+const char *ErrorList::message(std::size_t i) const {
+    return messages_[i];
+}
+
+void ErrorList::clear() {
+    count_ = 0;
+}
+
 } // namespace drive::config

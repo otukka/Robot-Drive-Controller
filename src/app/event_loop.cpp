@@ -172,4 +172,8 @@ LoopResult EventLoop::run(Controller &controller, UdpSocket &socket) {
     }
 }
 
+std::uint64_t EventLoop::missed_ticks() const {
+    return missed_ticks_;
+}
+
 } // namespace drive::app

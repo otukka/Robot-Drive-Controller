@@ -19,9 +19,7 @@ class LinuxI2cBus final : public I2cBus {
     // the bus. Closes any node opened before.
     Status open(const char *device);
     void close();
-    bool is_open() const {
-        return fd_ >= 0;
-    }
+    bool is_open() const;
 
     // Errors: the argument checks in i2c_bus.h, EBADF if not open, otherwise
     // the errno from the kernel driver. With i2c-mt7621, a NACK (no device

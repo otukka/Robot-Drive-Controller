@@ -17,41 +17,27 @@ class CommandWatchdog {
         Stopped, // a STOP, or a DRIVE while locked out: the watchdog is inactive
     };
 
-    explicit CommandWatchdog(std::uint32_t timeout_ms) : timeout_ms_(timeout_ms) {
-    }
+    explicit CommandWatchdog(std::uint32_t timeout_ms);
 
     // An accepted DRIVE or STOP at now_ms. Restarts the deadline, and
     // activates or deactivates the watchdog according to mode.
-    void feed(std::uint32_t now_ms, Mode mode) {
-        last_ms_ = now_ms;
-        active_ = mode == Mode::Driving;
-    }
+    void feed(std::uint32_t now_ms, Mode mode);
 
     // Stops watching, as on entering the safe state. The deadline is kept,
     // but expired() stays false until a feed() with Mode::Driving.
-    void deactivate() {
-        active_ = false;
-    }
+    void deactivate();
 
     // True while the watchdog is watching: the robot drives, and expired()
     // can become true.
-    bool active() const {
-        return active_;
-    }
+    bool active() const;
 
     // True if active and no command has been fed for timeout_ms or more. Times
     // are monotonic ms and may wrap.
-    bool expired(std::uint32_t now_ms) const {
-        return active_ && static_cast<std::uint32_t>(now_ms - last_ms_) >= timeout_ms_;
-    }
+    bool expired(std::uint32_t now_ms) const;
 
-    std::uint32_t timeout_ms() const {
-        return timeout_ms_;
-    }
+    std::uint32_t timeout_ms() const;
     // Time of the last feed().
-    std::uint32_t last_feed_ms() const {
-        return last_ms_;
-    }
+    std::uint32_t last_feed_ms() const;
 
   private:
     std::uint32_t timeout_ms_;

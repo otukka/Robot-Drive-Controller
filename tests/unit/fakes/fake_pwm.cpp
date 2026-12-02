@@ -42,4 +42,28 @@ hal::Status FakePwm::set_enabled(bool enabled) {
     return record(PwmCall::Op::Enable, enabled ? 1u : 0u, status);
 }
 
+std::uint32_t FakePwm::period_ns() const {
+    return period_ns_;
+}
+
+std::uint32_t FakePwm::duty_ns() const {
+    return duty_ns_;
+}
+
+bool FakePwm::enabled() const {
+    return enabled_;
+}
+
+ErrorInjector &FakePwm::errors() {
+    return errors_;
+}
+
+const std::vector<PwmCall> &FakePwm::calls() const {
+    return calls_;
+}
+
+void FakePwm::clear_calls() {
+    calls_.clear();
+}
+
 } // namespace drive::fakes

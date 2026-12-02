@@ -22,9 +22,7 @@ struct AckermannOutput {
     bool steering_clamped = false; // command beyond a steering limit
     bool wheels_scaled = false;    // a wheel would have exceeded max_wheel_pulses
     // The protocol's LIMITED flag: the command was clamped to a limit.
-    bool limited() const {
-        return speed_clamped || steering_clamped || wheels_scaled;
-    }
+    bool limited() const;
 };
 
 } // namespace drive::control

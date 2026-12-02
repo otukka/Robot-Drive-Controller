@@ -34,9 +34,7 @@ class SteeringDriver {
     // makes it not ready, until init() or centre() succeeds. EINVAL, with no
     // PWM call, if check_config() rejects the config.
     hal::Status init();
-    bool ready() const {
-        return ready_;
-    }
+    bool ready() const;
 
     // Steering angle in mrad, + left (REP 103), clamped to the locks;
     // last_command_clamped() says whether it was. One duty-cycle write.
@@ -48,23 +46,13 @@ class SteeringDriver {
     hal::Status centre();
 
     // The pulse of the last successful write, in ns, or 0 before one.
-    std::uint32_t duty_ns() const {
-        return duty_ns_;
-    }
-    bool last_command_clamped() const {
-        return clamped_;
-    }
+    std::uint32_t duty_ns() const;
+    bool last_command_clamped() const;
     // Calls (init, set_angle_mrad, centre) that failed since construction,
     // and the error of the last one.
-    std::uint32_t failures() const {
-        return failures_;
-    }
-    hal::Status last_error() const {
-        return last_error_;
-    }
-    const SteeringDriverConfig &config() const {
-        return config_;
-    }
+    std::uint32_t failures() const;
+    hal::Status last_error() const;
+    const SteeringDriverConfig &config() const;
 
   private:
     hal::Status write_duty(std::uint32_t duty_ns);

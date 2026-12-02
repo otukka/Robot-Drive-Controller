@@ -5,7 +5,6 @@
 
 #include "hal/status.h"
 
-#include <cerrno>
 #include <cstddef>
 #include <cstdint>
 
@@ -40,25 +39,7 @@ class I2cBus {
 // - EINVAL: address above 0x7F, or a null pointer with size > 0
 // - EINVAL: a read of 0 bytes
 // - EMSGSIZE: size above kMaxI2cTransferSize
-inline Status check_i2c_write_args(std::uint8_t address, const std::uint8_t *data,
-                                   std::size_t size) {
-    if (address > kMaxI2cAddress || (data == nullptr && size > 0)) {
-        return Status::from_errno(EINVAL);
-    }
-    if (size > kMaxI2cTransferSize) {
-        return Status::from_errno(EMSGSIZE);
-    }
-    return Status::success();
-}
-
-inline Status check_i2c_read_args(std::uint8_t address, const std::uint8_t *out, std::size_t size) {
-    if (address > kMaxI2cAddress || out == nullptr || size == 0) {
-        return Status::from_errno(EINVAL);
-    }
-    if (size > kMaxI2cTransferSize) {
-        return Status::from_errno(EMSGSIZE);
-    }
-    return Status::success();
-}
+Status check_i2c_write_args(std::uint8_t address, const std::uint8_t *data, std::size_t size);
+Status check_i2c_read_args(std::uint8_t address, const std::uint8_t *out, std::size_t size);
 
 } // namespace drive::hal

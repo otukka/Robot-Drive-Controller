@@ -4,6 +4,7 @@
 # PC without hardware.
 target_sources(drive_core PRIVATE
     controller.cpp
+    drop_counts.cpp
     event_loop.cpp
     log.cpp
     options.cpp

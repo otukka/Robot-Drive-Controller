@@ -101,4 +101,8 @@ Status LinuxI2cBus::read_register(std::uint8_t address, std::uint8_t reg, std::u
     return transfer(fd_, msgs, 2);
 }
 
+bool LinuxI2cBus::is_open() const {
+    return fd_ >= 0;
+}
+
 } // namespace drive::hal

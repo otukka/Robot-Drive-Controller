@@ -37,22 +37,14 @@ class FakeI2cBus final : public hal::I2cBus {
         Released, // normal operation
         HeldLow,  // stuck bus
     };
-    void set_sda(Sda state) {
-        sda_ = state;
-    }
+    void set_sda(Sda state);
 
     // Injected errors take precedence over everything else except the
     // argument checks. A failed call is recorded, but changes no register.
-    ErrorInjector &errors() {
-        return errors_;
-    }
+    ErrorInjector &errors();
 
-    const std::vector<I2cTransaction> &transactions() const {
-        return transactions_;
-    }
-    void clear_transactions() {
-        transactions_.clear();
-    }
+    const std::vector<I2cTransaction> &transactions() const;
+    void clear_transactions();
 
     hal::Status write_register(std::uint8_t address, std::uint8_t reg, const std::uint8_t *data,
                                std::size_t size) override;

@@ -173,4 +173,8 @@ Status SysfsPwm::set_enabled(bool enabled) {
     return write_value(enable_fd_, enabled ? 1u : 0u);
 }
 
+bool SysfsPwm::is_open() const {
+    return enable_fd_ >= 0;
+}
+
 } // namespace drive::hal

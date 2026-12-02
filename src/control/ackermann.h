@@ -62,17 +62,11 @@ class Ackermann {
 
     // Sets the vehicle speed to 0, as the safe state leaves the motors. The
     // next step() accelerates from standstill.
-    void reset() {
-        speed_mm_s_ = 0.0f;
-    }
+    void reset();
 
     // The vehicle speed the acceleration limit starts from, mm/s.
-    float speed_mm_s() const {
-        return speed_mm_s_;
-    }
-    const AckermannConfig &config() const {
-        return config_;
-    }
+    float speed_mm_s() const;
+    const AckermannConfig &config() const;
 
   private:
     AckermannConfig config_;

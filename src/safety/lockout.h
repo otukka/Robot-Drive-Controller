@@ -26,27 +26,17 @@ class Lockout {
 
     // True if a RESET carrying lockout_id may clear the lockout: it is locked
     // out and lockout_id is the current one.
-    bool reset_matches(std::uint16_t lockout_id) const {
-        return locked_out() && lockout_id == lockout_id_;
-    }
+    bool reset_matches(std::uint16_t lockout_id) const;
 
     // Clears one reason, as a RESET does once its cause has gone. lockout_id
     // doesn't change, so a reason that stays set keeps the same lockout.
     void clear(protocol::StatusFlag reason);
 
-    bool locked_out() const {
-        return (reasons_ & protocol::kLockoutReasons) != 0;
-    }
-    bool has(protocol::StatusFlag reason) const {
-        return (reasons_ & static_cast<std::uint16_t>(reason)) != 0;
-    }
+    bool locked_out() const;
+    bool has(protocol::StatusFlag reason) const;
     // The lockout reasons that are set, as status flag bits (low byte only).
-    std::uint16_t reasons() const {
-        return reasons_;
-    }
-    std::uint16_t lockout_id() const {
-        return lockout_id_;
-    }
+    std::uint16_t reasons() const;
+    std::uint16_t lockout_id() const;
 
   private:
     std::uint16_t reasons_ = 0;

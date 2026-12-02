@@ -92,4 +92,20 @@ hal::Status FakeI2cBus::read_register(std::uint8_t address, std::uint8_t reg, st
     return status;
 }
 
+void FakeI2cBus::set_sda(Sda state) {
+    sda_ = state;
+}
+
+ErrorInjector &FakeI2cBus::errors() {
+    return errors_;
+}
+
+const std::vector<I2cTransaction> &FakeI2cBus::transactions() const {
+    return transactions_;
+}
+
+void FakeI2cBus::clear_transactions() {
+    transactions_.clear();
+}
+
 } // namespace drive::fakes

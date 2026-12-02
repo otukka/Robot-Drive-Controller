@@ -37,9 +37,7 @@ class MotorDriver {
     // failure, it isn't, until init() succeeds again. EINVAL, with no bus
     // traffic, if check_config() rejects the config.
     hal::Status init();
-    bool initialised() const {
-        return initialised_;
-    }
+    bool initialised() const;
 
     // Writes both wheel speeds in one transfer to the closed-loop speed
     // register, all four motors, the unused two at 0. Each speed is clamped
@@ -60,26 +58,14 @@ class MotorDriver {
     hal::Status read_supply_mv(std::uint16_t &out);
 
     // The speeds of the last successful write (0 after stop()), clamped.
-    WheelSpeeds commanded() const {
-        return commanded_;
-    }
-    bool last_command_clamped() const {
-        return clamped_;
-    }
+    WheelSpeeds commanded() const;
+    bool last_command_clamped() const;
     // The last successful supply reading, or 0 if the last read failed.
-    std::uint16_t supply_mv() const {
-        return supply_mv_;
-    }
+    std::uint16_t supply_mv() const;
     // True if the last successful supply reading was below min_supply_mv.
-    bool supply_low() const {
-        return supply_low_;
-    }
-    const I2cErrorCounts &errors() const {
-        return errors_;
-    }
-    const MotorDriverConfig &config() const {
-        return config_;
-    }
+    bool supply_low() const;
+    const I2cErrorCounts &errors() const;
+    const MotorDriverConfig &config() const;
 
   private:
     hal::Status write_speeds(std::int16_t left, std::int16_t right);

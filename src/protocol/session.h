@@ -51,17 +51,11 @@ class Session {
 
     // The sender of the current or last session: where FEEDBACK goes. Only
     // meaningful when has_peer() is true. Stays set after a session ends.
-    bool has_peer() const {
-        return has_peer_;
-    }
-    const Endpoint &peer() const {
-        return peer_;
-    }
+    bool has_peer() const;
+    const Endpoint &peer() const;
 
     // Seq of the last accepted packet (FEEDBACK's last_rx_seq).
-    std::uint16_t last_seq() const {
-        return last_seq_;
-    }
+    std::uint16_t last_seq() const;
 
     // Forgets the peer and seq, as at startup.
     void reset();

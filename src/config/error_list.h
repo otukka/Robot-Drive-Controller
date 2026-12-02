@@ -16,30 +16,18 @@ class ErrorList {
 
     // The file name that starts every message. Copied, and cut if too long.
     void set_source(const char *source);
-    const char *source() const {
-        return source_;
-    }
+    const char *source() const;
 
     // Adds "<source>:<line>: <message>", or "<source>: <message>" if line is
     // 0. printf-style; cut to kMaxLength - 1 characters.
     void add(unsigned line, const char *format, ...) __attribute__((format(printf, 3, 4)));
 
-    std::size_t count() const {
-        return count_;
-    }
-    bool empty() const {
-        return count_ == 0;
-    }
+    std::size_t count() const;
+    bool empty() const;
     // The i-th kept message, i < kept().
-    std::size_t kept() const {
-        return count_ < kMaxErrors ? count_ : kMaxErrors;
-    }
-    const char *message(std::size_t i) const {
-        return messages_[i];
-    }
-    void clear() {
-        count_ = 0;
-    }
+    std::size_t kept() const;
+    const char *message(std::size_t i) const;
+    void clear();
 
   private:
     char source_[kMaxSourceLength] = "config";

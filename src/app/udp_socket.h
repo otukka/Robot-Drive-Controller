@@ -25,9 +25,7 @@ class UdpSocket final : public PacketSink {
     // controller.
     hal::Status open(std::uint16_t port, std::uint32_t address = 0);
     void close();
-    int fd() const {
-        return fd_;
-    }
+    int fd() const;
     std::uint16_t local_port() const;
 
     enum class Receive {
@@ -43,12 +41,8 @@ class UdpSocket final : public PacketSink {
 
     // PacketSink. A failed send is counted, not retried.
     void send_to(const protocol::Endpoint &to, const std::uint8_t *data, std::size_t size) override;
-    std::uint32_t send_failures() const {
-        return send_failures_;
-    }
-    hal::Status last_send_error() const {
-        return last_send_error_;
-    }
+    std::uint32_t send_failures() const;
+    hal::Status last_send_error() const;
 
   private:
     int fd_ = -1;

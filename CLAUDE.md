@@ -127,6 +127,17 @@ Later steps add `tools/teleop.py`, `hil/` and the procd init script in
   `tests/`: a test file defines at most its own fixture (`Rig`), and test
   doubles go into `tests/unit/fakes/`, one per file. A header that groups
   others (`protocol/codec.h`) may include them for its users.
+- Function bodies go in the `.cpp`, not the header, even one-line getters,
+  setters and constructors with only an initialiser list. A type with any
+  such function has a `.cpp`. Don't use `inline` to keep a body in a header.
+  Exceptions, which stay in the header:
+  - templates
+  - `constexpr` functions (`hal::Status`, `protocol::StatusFlags`,
+    `msg_type.h`, `hiwonder_registers.h`). Don't make a function
+    `constexpr` only to keep it in the header.
+  - `= default` and `= delete`
+  - header-only files: headers with no `.cpp` that hold only the
+    exceptions above, constants, enums and plain data
 - No boolean parameters that describe a state: use an enum, so the call
   says what it means (`feed(now, Mode::Driving)`, not `feed(now, true)`).
   When the bool only picks between two actions, two functions also work

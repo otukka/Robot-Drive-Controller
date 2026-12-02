@@ -40,9 +40,7 @@ class EventLoop {
     LoopResult run(Controller &controller, UdpSocket &socket);
 
     // Ticks that came late enough to merge with the next one.
-    std::uint64_t missed_ticks() const {
-        return missed_ticks_;
-    }
+    std::uint64_t missed_ticks() const;
 
   private:
     int timer_fd_ = -1;

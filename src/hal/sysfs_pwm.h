@@ -36,9 +36,7 @@ class SysfsPwm final : public PwmChannel {
     // Closes the attribute files. Leaves the channel exported and the output
     // as it is.
     void close();
-    bool is_open() const {
-        return enable_fd_ >= 0;
-    }
+    bool is_open() const;
 
     // Each call is one write to the attribute. EBADF if not open; otherwise
     // the kernel's errno (EINVAL for a duty cycle above the period).

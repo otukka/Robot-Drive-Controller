@@ -61,33 +61,17 @@ class Controller {
 
     // The status flags as FEEDBACK and PONG report them.
     protocol::StatusFlags status() const;
-    std::uint16_t lockout_id() const {
-        return lockout_.lockout_id();
-    }
-    bool locked_out() const {
-        return lockout_.locked_out();
-    }
+    std::uint16_t lockout_id() const;
+    bool locked_out() const;
     // Not locked out and the last accepted session command was a DRIVE: the
     // command is applied each tick and the watchdog is active.
-    bool driving() const {
-        return driving_;
-    }
-    const DropCounts &drops() const {
-        return drops_;
-    }
-    const protocol::Session &session() const {
-        return session_;
-    }
-    const drivers::MotorDriver &motor() const {
-        return motor_;
-    }
-    const drivers::SteeringDriver &steering() const {
-        return steering_;
-    }
+    bool driving() const;
+    const DropCounts &drops() const;
+    const protocol::Session &session() const;
+    const drivers::MotorDriver &motor() const;
+    const drivers::SteeringDriver &steering() const;
     // Number of packets sent (FEEDBACK and PONG): the next outgoing seq.
-    std::uint16_t tx_seq() const {
-        return tx_seq_;
-    }
+    std::uint16_t tx_seq() const;
 
   private:
     bool allowed(std::uint32_t address) const;

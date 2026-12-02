@@ -149,4 +149,16 @@ AckermannOutput Ackermann::step(int speed_mm_s, int steering_mrad, std::uint32_t
     return out;
 }
 
+void Ackermann::reset() {
+    speed_mm_s_ = 0.0f;
+}
+
+float Ackermann::speed_mm_s() const {
+    return speed_mm_s_;
+}
+
+const AckermannConfig &Ackermann::config() const {
+    return config_;
+}
+
 } // namespace drive::control

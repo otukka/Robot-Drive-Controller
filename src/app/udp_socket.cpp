@@ -81,4 +81,16 @@ void UdpSocket::send_to(const protocol::Endpoint &to, const std::uint8_t *data, 
     }
 }
 
+int UdpSocket::fd() const {
+    return fd_;
+}
+
+std::uint32_t UdpSocket::send_failures() const {
+    return send_failures_;
+}
+
+hal::Status UdpSocket::last_send_error() const {
+    return last_send_error_;
+}
+
 } // namespace drive::app

@@ -34,4 +34,16 @@ void Session::reset() {
     last_accept_ms_ = 0;
 }
 
+bool Session::has_peer() const {
+    return has_peer_;
+}
+
+const Endpoint &Session::peer() const {
+    return peer_;
+}
+
+std::uint16_t Session::last_seq() const {
+    return last_seq_;
+}
+
 } // namespace drive::protocol

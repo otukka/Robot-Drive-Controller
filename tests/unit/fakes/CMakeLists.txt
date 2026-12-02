@@ -3,6 +3,9 @@
 # Tests include them as "fakes/<name>.h", so the include directory is the
 # parent, tests/unit/.
 add_library(drive_fakes STATIC
+    error_injector.cpp
+    fail_one_register.cpp
+    fake_clock.cpp
     fake_i2c_bus.cpp
     fake_pwm.cpp
     recording_sink.cpp)

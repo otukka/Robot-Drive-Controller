@@ -10,20 +10,13 @@ namespace drive::fakes {
 
 class FakeClock final : public hal::Clock {
   public:
-    explicit FakeClock(std::uint32_t start_ms = 0) : now_ms_(start_ms) {
-    }
+    explicit FakeClock(std::uint32_t start_ms = 0);
 
-    std::uint32_t now_ms() const override {
-        return now_ms_;
-    }
+    std::uint32_t now_ms() const override;
 
-    void set(std::uint32_t ms) {
-        now_ms_ = ms;
-    }
+    void set(std::uint32_t ms);
     // Wraps at 2^32, as the real clock does.
-    void advance(std::uint32_t ms) {
-        now_ms_ += ms;
-    }
+    void advance(std::uint32_t ms);
 
   private:
     std::uint32_t now_ms_;

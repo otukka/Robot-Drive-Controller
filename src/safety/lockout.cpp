@@ -68,4 +68,24 @@ const char *reason_names(std::uint16_t reasons, char *out, std::size_t out_size)
     return out;
 }
 
+bool Lockout::reset_matches(std::uint16_t lockout_id) const {
+    return locked_out() && lockout_id == lockout_id_;
+}
+
+bool Lockout::locked_out() const {
+    return (reasons_ & protocol::kLockoutReasons) != 0;
+}
+
+bool Lockout::has(protocol::StatusFlag reason) const {
+    return (reasons_ & static_cast<std::uint16_t>(reason)) != 0;
+}
+
+std::uint16_t Lockout::reasons() const {
+    return reasons_;
+}
+
+std::uint16_t Lockout::lockout_id() const {
+    return lockout_id_;
+}
+
 } // namespace drive::safety

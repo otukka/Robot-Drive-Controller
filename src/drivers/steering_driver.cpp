@@ -152,4 +152,28 @@ hal::Status SteeringDriver::fail(hal::Status status) {
     return status;
 }
 
+bool SteeringDriver::ready() const {
+    return ready_;
+}
+
+std::uint32_t SteeringDriver::duty_ns() const {
+    return duty_ns_;
+}
+
+bool SteeringDriver::last_command_clamped() const {
+    return clamped_;
+}
+
+std::uint32_t SteeringDriver::failures() const {
+    return failures_;
+}
+
+hal::Status SteeringDriver::last_error() const {
+    return last_error_;
+}
+
+const SteeringDriverConfig &SteeringDriver::config() const {
+    return config_;
+}
+
 } // namespace drive::drivers

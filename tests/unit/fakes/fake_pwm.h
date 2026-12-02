@@ -18,28 +18,16 @@ class FakePwm final : public hal::PwmChannel {
   public:
     // The state after the last successful calls. Starts at 0 / 0 / disabled,
     // as a freshly exported sysfs channel.
-    std::uint32_t period_ns() const {
-        return period_ns_;
-    }
-    std::uint32_t duty_ns() const {
-        return duty_ns_;
-    }
-    bool enabled() const {
-        return enabled_;
-    }
+    std::uint32_t period_ns() const;
+    std::uint32_t duty_ns() const;
+    bool enabled() const;
 
     // Injected errors take precedence over the range checks. A failed call
     // changes no state.
-    ErrorInjector &errors() {
-        return errors_;
-    }
+    ErrorInjector &errors();
 
-    const std::vector<PwmCall> &calls() const {
-        return calls_;
-    }
-    void clear_calls() {
-        calls_.clear();
-    }
+    const std::vector<PwmCall> &calls() const;
+    void clear_calls();
 
     hal::Status set_period_ns(std::uint32_t period_ns) override;
     hal::Status set_duty_ns(std::uint32_t duty_ns) override;
