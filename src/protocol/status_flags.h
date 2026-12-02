@@ -38,12 +38,8 @@ class StatusFlags {
     constexpr bool has(StatusFlag flag) const {
         return (bits_ & static_cast<std::uint16_t>(flag)) != 0;
     }
-    constexpr void set(StatusFlag flag, bool on = true) {
-        if (on) {
-            bits_ = static_cast<std::uint16_t>(bits_ | static_cast<std::uint16_t>(flag));
-        } else {
-            clear(flag);
-        }
+    constexpr void set(StatusFlag flag) {
+        bits_ = static_cast<std::uint16_t>(bits_ | static_cast<std::uint16_t>(flag));
     }
     constexpr void clear(StatusFlag flag) {
         bits_ = static_cast<std::uint16_t>(bits_ & ~static_cast<std::uint16_t>(flag));

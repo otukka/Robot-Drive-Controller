@@ -145,7 +145,7 @@ TEST_CASE("FakeI2cBus: SDA held low reads zeros and ACKs everything") {
     FakeI2cBus bus;
     bus.add_device(kDriver);
     bus.set_registers(kDriver, 0x00, {0x7A, 0x10});
-    bus.set_sda_held_low(true);
+    bus.set_sda(FakeI2cBus::Sda::HeldLow);
 
     std::uint8_t buf[2] = {0xAA, 0xAA};
     REQUIRE(bus.read_register(kDriver, 0x00, buf, 2).is_ok());
@@ -159,7 +159,7 @@ TEST_CASE("FakeI2cBus: SDA held low reads zeros and ACKs everything") {
     // Writes "succeed" but have no effect.
     const std::uint8_t v[2] = {1, 2};
     REQUIRE(bus.write_register(kDriver, 0x00, v, 2).is_ok());
-    bus.set_sda_held_low(false);
+    bus.set_sda(FakeI2cBus::Sda::Released);
     CHECK(bus.registers(kDriver, 0x00, 2) == Bytes{0x7A, 0x10});
 }
 

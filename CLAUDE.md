@@ -122,6 +122,10 @@ procd init script in `packaging/`. See
   `tests/`: a test file defines at most its own fixture (`Rig`), and test
   doubles go into `tests/unit/fakes/`, one per file. A header that groups
   others (`protocol/codec.h`) may include them for its users.
+- No boolean parameters that describe a state: use an enum, so the call
+  says what it means (`feed(now, Mode::Driving)`, not `feed(now, true)`).
+  When the bool only picks between two actions, two functions also work
+  (`set(flag)` / `clear(flag)`).
 - CMake: every source folder has its own `CMakeLists.txt`, added from its
   parent with `add_subdirectory()`. A folder under `src/` adds its sources
   to `drive_core` with `target_sources()` and defines its own executables.

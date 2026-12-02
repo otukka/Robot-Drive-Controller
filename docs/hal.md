@@ -72,9 +72,9 @@ exact bytes and the order of calls.
 
 - `FakeI2cBus`: `add_device(address)` gives a 256-byte register file
   that writes store into and reads return, auto-incrementing. Calls to an
-  address with no device fail with `ENXIO`. `set_sda_held_low(true)`
-  makes every transfer succeed and every read return zeros, as a stuck bus
-  does on the board.
+  address with no device fail with `ENXIO`. `set_sda(Sda::HeldLow)` makes
+  every transfer succeed and every read return zeros, as a stuck bus does
+  on the board.
 - `FakePwm`: keeps the period, duty and enable state, and rejects what the
   Linux PWM core rejects.
 - `FakeClock`: time moves only with `set()` and `advance()`.

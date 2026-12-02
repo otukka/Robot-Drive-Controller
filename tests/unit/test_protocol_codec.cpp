@@ -324,7 +324,7 @@ TEST_CASE("status flags") {
     CHECK_FALSE(s.has(StatusFlag::NoMotorPower));
     CHECK(s.locked_out());
     CHECK(s.bits() == 0x0101);
-    s.set(StatusFlag::Timeout, false);
+    s.clear(StatusFlag::Timeout);
     CHECK(s.bits() == 0x0100);
     CHECK_FALSE(s.locked_out()); // state flags aren't lockout reasons
     s.set(StatusFlag::Limited);

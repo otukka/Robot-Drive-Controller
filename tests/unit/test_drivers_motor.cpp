@@ -320,7 +320,7 @@ TEST_CASE("MotorDriver: 0 mV is a bus fault, retried, then EBADMSG") {
     REQUIRE(rig.driver.supply_low());
     rig.bus.clear_transactions();
 
-    rig.bus.set_sda_held_low(true);
+    rig.bus.set_sda(FakeI2cBus::Sda::HeldLow);
     mv = 1234;
     CHECK(rig.driver.read_supply_mv(mv).error() == EBADMSG);
     CHECK(mv == 1234); // out untouched on failure

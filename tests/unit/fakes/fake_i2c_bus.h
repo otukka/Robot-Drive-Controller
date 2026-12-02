@@ -29,11 +29,16 @@ class FakeI2cBus final : public hal::I2cBus {
     std::vector<std::uint8_t> registers(std::uint8_t address, std::uint8_t reg,
                                         std::size_t count) const;
 
-    // SDA held low: every transfer gets an ACK, reads return all zeros, and
-    // writes have no effect, whether a device is present or not. This is how
-    // a stuck bus looks on the board (docs/motor-driver.md).
-    void set_sda_held_low(bool held) {
-        sda_held_low_ = held;
+    // The state of the SDA line. Held low, every transfer gets an ACK, reads
+    // return all zeros, and writes have no effect, whether a device is
+    // present or not. This is how a stuck bus looks on the board
+    // (docs/motor-driver.md).
+    enum class Sda {
+        Released, // normal operation
+        HeldLow,  // stuck bus
+    };
+    void set_sda(Sda state) {
+        sda_ = state;
     }
 
     // Injected errors take precedence over everything else except the
@@ -60,7 +65,7 @@ class FakeI2cBus final : public hal::I2cBus {
     std::map<std::uint8_t, RegisterFile> devices_;
     std::vector<I2cTransaction> transactions_;
     ErrorInjector errors_;
-    bool sda_held_low_ = false;
+    Sda sda_ = Sda::Released;
 };
 
 } // namespace drive::fakes

@@ -44,7 +44,7 @@ hal::Status FakeI2cBus::write_register(std::uint8_t address, std::uint8_t reg,
         t.data.assign(data, data + size);
         status = errors_.take();
     }
-    if (status.is_ok() && !sda_held_low_) {
+    if (status.is_ok() && sda_ == Sda::Released) {
         const auto it = devices_.find(address);
         if (it == devices_.end()) {
             status = hal::Status::from_errno(ENXIO);
@@ -71,7 +71,7 @@ hal::Status FakeI2cBus::read_register(std::uint8_t address, std::uint8_t reg, st
         status = errors_.take();
     }
     if (status.is_ok()) {
-        if (sda_held_low_) {
+        if (sda_ == Sda::HeldLow) {
             std::memset(out, 0, size);
         } else {
             const auto it = devices_.find(address);
