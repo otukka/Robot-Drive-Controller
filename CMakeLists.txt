@@ -63,6 +63,20 @@ add_subdirectory(${_drive_ryml_dir} ${CMAKE_BINARY_DIR}/external/rapidyaml EXCLU
 get_target_property(_drive_ryml_inc ryml INTERFACE_INCLUDE_DIRECTORIES)
 set_target_properties(ryml PROPERTIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_drive_ryml_inc}")
 
+# cxxopts (command-line options), a header-only git submodule pinned to a
+# release tag. Built without std::regex (CXXOPTS_NO_REGEX) to keep the
+# binary small.
+set(_drive_cxxopts_dir ${CMAKE_SOURCE_DIR}/external/cxxopts)
+if(NOT EXISTS ${_drive_cxxopts_dir}/CMakeLists.txt)
+    message(FATAL_ERROR "external/cxxopts is empty. Fetch the submodule with:\n"
+                        "  git submodule update --init")
+endif()
+add_subdirectory(${_drive_cxxopts_dir} ${CMAKE_BINARY_DIR}/external/cxxopts EXCLUDE_FROM_ALL)
+get_target_property(_drive_cxxopts_inc cxxopts INTERFACE_INCLUDE_DIRECTORIES)
+set_target_properties(cxxopts PROPERTIES
+    INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_drive_cxxopts_inc}")
+target_compile_definitions(cxxopts INTERFACE CXXOPTS_NO_REGEX)
+
 add_subdirectory(src)
 
 if(DRIVE_BUILD_TESTS)

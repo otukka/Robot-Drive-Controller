@@ -61,6 +61,7 @@ goal, dependencies, deliverables and acceptance criteria.
 CMakeLists.txt
 cmake/toolchain-omega2s.cmake     OpenWrt SDK cross toolchain
 external/rapidyaml                YAML parser (git submodule, pinned tag)
+external/cxxopts                  command-line options (git submodule, pinned tag)
 src/
   protocol/   wire format encode/decode (pure)
   hal/        I2cBus, PwmChannel and Clock interfaces, Linux implementations

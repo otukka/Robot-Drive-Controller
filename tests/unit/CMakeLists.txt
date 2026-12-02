@@ -14,7 +14,6 @@ add_subdirectory(fakes)
 add_executable(unit_tests
     test_app_controller.cpp
     test_app_event_loop.cpp
-    test_app_options.cpp
     test_config_drive.cpp
     test_config_file.cpp
     test_control_ackermann.cpp

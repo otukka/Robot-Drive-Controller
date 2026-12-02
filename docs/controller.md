@@ -7,8 +7,8 @@ the steering servo ([drivers.md](drivers.md)) through the Ackermann control
 it runs: start-up, the control tick, the safe state, the lockout, exit, and the
 fake-hardware build for testing without a board.
 
-The code is in `src/app/` (controller, event loop, socket, options,
-`main.cpp`) and `src/safety/` (lockout, command watchdog).
+The code is in `src/app/` (controller, event loop, socket, `main.cpp`
+with the options) and `src/safety/` (lockout, command watchdog).
 
 ## Running it
 
@@ -23,6 +23,13 @@ drive-controller --version
 | `-v`, `--verbose` | Also log drop counts and late control ticks |
 | `--version` | Print the version and `git describe`, then exit |
 | `-h`, `--help` | Print the usage, then exit |
+
+The options are parsed with [cxxopts][cxxopts] (a header-only git submodule
+in `external/cxxopts`, pinned to a release tag), built without `std::regex`
+(`CXXOPTS_NO_REGEX`). An unknown option, a missing or empty value, or a
+positional argument prints the reason and the usage and exits with status 2.
+
+[cxxopts]: https://github.com/jarro2783/cxxopts
 
 It runs in the foreground until it gets SIGINT, SIGTERM or SIGHUP, and logs
 to stderr, one line per event, each starting with `drive-controller:`.

@@ -5,6 +5,8 @@
 // motor driver's init), then the event loop. Every way out of the loop puts
 // the outputs in the safe state before exit.
 //
+// Options (cxxopts): -c/--config FILE, -v/--verbose, --version, -h/--help.
+//
 // Exit status: 0 after an exit signal, 1 on a runtime error, 2 on bad
 // options or a bad config file. Nothing is moved before the config has
 // loaded and the port is bound.
@@ -13,14 +15,16 @@
 #include "app/event_loop.h"
 #include "app/hardware.h"
 #include "app/log.h"
-#include "app/options.h"
 #include "app/udp_socket.h"
 #include "app/version.h"
 #include "config/drive_config.h"
 #include "hal/monotonic_clock.h"
 
+#include <cxxopts.hpp>
+
 #include <cstdio>
 #include <exception>
+#include <string>
 
 using namespace drive;
 
@@ -34,6 +38,23 @@ void print_version() {
     std::printf("drive-controller %s (%s)\n", drive::version(), drive::git_describe());
 }
 
+cxxopts::Options make_parser() {
+    cxxopts::Options parser("drive-controller");
+    parser.custom_help("[--config FILE] [--verbose] [--version] [--help]");
+    cxxopts::OptionAdder add = parser.add_options();
+    add("c,config", std::string("settings (default ") + config::kDefaultConfigPath + ")",
+        cxxopts::value<std::string>(), "FILE");
+    add("v,verbose", "also log dropped packets and late ticks");
+    add("version", "print the version and exit");
+    add("h,help", "print this and exit");
+    return parser;
+}
+
+int usage_error(const cxxopts::Options &parser, const std::string &reason) {
+    std::fprintf(stderr, "drive-controller: %s\n%s", reason.c_str(), parser.help().c_str());
+    return kExitUsage;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -41,21 +62,31 @@ int main(int argc, char **argv) {
     // state) instead of killing the process half-way.
     const hal::Status blocked = app::block_exit_signals();
 
-    app::Options options;
-    char error[128];
-    if (!app::parse_options(argc, argv, options, error, sizeof error)) {
-        std::fprintf(stderr, "drive-controller: %s\n%s", error, app::usage());
-        return kExitUsage;
+    cxxopts::Options parser = make_parser();
+    cxxopts::ParseResult args;
+    try {
+        args = parser.parse(argc, argv);
+    } catch (const cxxopts::exceptions::exception &e) {
+        return usage_error(parser, e.what());
     }
-    if (options.help) {
-        std::printf("%s", app::usage());
+    // cxxopts keeps positional arguments aside instead of rejecting them.
+    if (!args.unmatched().empty()) {
+        return usage_error(parser, "unexpected argument '" + args.unmatched().front() + "'");
+    }
+    if (args.count("help") > 0) {
+        std::printf("%s", parser.help().c_str());
         return kExitOk;
     }
-    if (options.version) {
+    if (args.count("version") > 0) {
         print_version();
         return kExitOk;
     }
-    app::set_log_level(options.verbose ? app::LogLevel::Verbose : app::LogLevel::Normal);
+    const std::string config_path =
+        args.count("config") > 0 ? args["config"].as<std::string>() : config::kDefaultConfigPath;
+    if (config_path.empty()) {
+        return usage_error(parser, "empty config file name");
+    }
+    app::set_log_level(args.count("verbose") > 0 ? app::LogLevel::Verbose : app::LogLevel::Normal);
     if (!blocked.is_ok()) {
         app::log_error("can't block exit signals: %s", hal::to_string(blocked));
         return kExitError;
@@ -63,13 +94,11 @@ int main(int argc, char **argv) {
 
     // A bad or missing config stops here, before any output is touched: the
     // built-in defaults may not fit the robot (servo pulses, motor signs).
-    const char *config_path =
-        options.config_path != nullptr ? options.config_path : config::kDefaultConfigPath;
     config::DriveConfig config;
     config::ErrorList errors;
-    const hal::Status loaded = config::load_config(config_path, config, errors);
+    const hal::Status loaded = config::load_config(config_path.c_str(), config, errors);
     if (!loaded.is_ok()) {
-        app::log_error("can't load config %s: %s", config_path, hal::to_string(loaded));
+        app::log_error("can't load config %s: %s", config_path.c_str(), hal::to_string(loaded));
         for (std::size_t i = 0; i < errors.kept(); ++i) {
             std::fprintf(stderr, "%s\n", errors.message(i));
         }
@@ -97,7 +126,7 @@ int main(int argc, char **argv) {
     }
 
     app::log_info("drive-controller %s (%s): config %s, UDP port %u, %u Hz, hardware %s",
-                  drive::version(), drive::git_describe(), config_path,
+                  drive::version(), drive::git_describe(), config_path.c_str(),
                   static_cast<unsigned>(config.network.port),
                   static_cast<unsigned>(config.control_hz), app::hardware_name());
 
