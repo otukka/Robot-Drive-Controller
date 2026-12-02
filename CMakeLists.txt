@@ -92,6 +92,20 @@ set(SPDLOG_NO_THREAD_ID ON CACHE BOOL "" FORCE)
 set(SPDLOG_NO_TLS ON CACHE BOOL "" FORCE)
 add_subdirectory(${_drive_spdlog_dir} ${CMAKE_BINARY_DIR}/external/spdlog EXCLUDE_FROM_ALL)
 
+# Asio (event loop, UDP socket, timer, signals), a header-only git submodule
+# pinned to a release tag. Standalone Asio, without Boost: namespace asio::.
+# The repo has no CMake support, so this is its interface target.
+set(_drive_asio_inc ${CMAKE_SOURCE_DIR}/external/asio/include)
+if(NOT EXISTS ${_drive_asio_inc}/asio.hpp)
+    message(FATAL_ERROR "external/asio is empty. Fetch the submodule with:\n"
+                        "  git submodule update --init")
+endif()
+find_package(Threads REQUIRED)
+add_library(asio INTERFACE)
+target_include_directories(asio SYSTEM INTERFACE ${_drive_asio_inc})
+target_compile_definitions(asio INTERFACE ASIO_STANDALONE ASIO_NO_DEPRECATED)
+target_link_libraries(asio INTERFACE Threads::Threads)
+
 add_subdirectory(src)
 
 if(DRIVE_BUILD_TESTS)

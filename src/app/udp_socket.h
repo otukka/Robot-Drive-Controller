@@ -1,20 +1,26 @@
 #pragma once
 
-// The controller's UDP socket: bound to one port on all IPv4 addresses,
-// non-blocking. Replies go to the address and port a packet came from.
+// The controller's UDP socket (an Asio socket): bound to one port on all IPv4
+// addresses, non-blocking. Replies go to the address and port a packet came
+// from.
 
 #include "app/packet_sink.h"
 #include "hal/status.h"
 #include "protocol/session.h"
 
+#include <asio/io_context.hpp>
+#include <asio/ip/udp.hpp>
+
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace drive::app {
 
 class UdpSocket final : public PacketSink {
   public:
-    UdpSocket() = default;
+    // The socket belongs to io, which must outlive it.
+    explicit UdpSocket(asio::io_context &io);
     ~UdpSocket() override;
     UdpSocket(const UdpSocket &) = delete;
     UdpSocket &operator=(const UdpSocket &) = delete;
@@ -25,8 +31,16 @@ class UdpSocket final : public PacketSink {
     // controller.
     hal::Status open(std::uint16_t port, std::uint32_t address = 0);
     void close();
-    int fd() const;
+    // The file descriptor, or -1 when closed.
+    int fd();
     std::uint16_t local_port() const;
+
+    // Calls handler(std::error_code) on the io_context's thread once a
+    // datagram is waiting, without reading it. Pending waits end with
+    // asio::error::operation_aborted on close().
+    template <typename Handler> void async_wait_readable(Handler &&handler) {
+        socket_.async_wait(asio::ip::udp::socket::wait_read, std::forward<Handler>(handler));
+    }
 
     enum class Receive {
         Datagram, // one datagram read
@@ -45,7 +59,7 @@ class UdpSocket final : public PacketSink {
     hal::Status last_send_error() const;
 
   private:
-    int fd_ = -1;
+    asio::ip::udp::socket socket_;
     std::uint32_t send_failures_ = 0;
     hal::Status last_send_error_;
 };

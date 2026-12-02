@@ -9,7 +9,7 @@ namespace drive::app {
 struct LoopResult {
     enum class Reason {
         Signal, // an exit signal arrived
-        Error,  // poll() or one of the loop's fds failed
+        Error,  // the io_context, the socket or the timer failed
     };
     Reason reason = Reason::Error;
     int signal = 0;    // with Signal: its number

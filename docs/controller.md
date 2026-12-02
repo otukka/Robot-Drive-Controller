@@ -45,14 +45,14 @@ Exit status:
 | Status | When |
 |--------|------|
 | 0 | Stopped by a signal, after the safe state |
-| 1 | Runtime error: UDP port in use, `poll()` or a timer failing |
+| 1 | Runtime error: UDP port in use, the event loop or its timer failing |
 | 2 | Bad options, or a config file that is missing or has errors |
 
 ## Start-up
 
 In this order:
 
-1. Block the exit signals, so a SIGTERM during start-up waits for the event
+1. Catch the exit signals, so a SIGTERM during start-up waits for the event
    loop and the safe state instead of killing the process half-way.
 2. Load the config. A missing or bad file is fatal (status 2), and every
    problem is printed ([configuration.md](configuration.md#errors)). The
@@ -79,19 +79,29 @@ the robot drives ([protocol.md](protocol.md#lockout-and-reset)).
 
 ## Event loop
 
-One thread, `poll()` on three file descriptors:
+One thread running an [Asio][asio] `io_context` (standalone Asio, a
+header-only git submodule in `external/asio`, pinned to a release tag) with
+three event sources:
 
-| fd | What it delivers |
-|----|------------------|
-| `signalfd` | SIGINT, SIGTERM, SIGHUP |
+| Source | What it delivers |
+|--------|------------------|
+| `asio::signal_set` | SIGINT, SIGTERM, SIGHUP |
 | UDP socket | Commands from the PC |
-| `timerfd` | The control tick, `control.rate_hz` times a second (`CLOCK_MONOTONIC`) |
+| `asio::steady_timer` | The control tick, `control.rate_hz` times a second |
 
-When several are ready at once, they are handled in that order: a signal
-first; then datagrams, at most 64 per wake-up so a flood can't hold off the
-tick; then the tick. A command that arrived in time feeds the watchdog
-before the tick checks it. A late tick (more than one timer period) runs
-once, with the real elapsed time, and is counted.
+The signal set is registered first thing in `main()`, with `SA_RESTART`. A
+signal that arrives before the loop runs is kept, and the loop stops on it
+before it reads any datagram. Once running, the loop stops at the next
+signal, at the latest after the datagrams it is handling at that moment.
+
+Datagrams are read at most 64 per wake-up, so a flood can't hold off the
+tick. Each tick first reads the datagrams that are already waiting, so a
+command that arrived in time feeds the watchdog before the tick checks it.
+The ticks follow a fixed schedule on the monotonic clock: a late tick (more
+than one period) runs once, with the real elapsed time, and the ticks it
+skipped are counted.
+
+[asio]: https://think-async.com/Asio/
 
 ## Each datagram
 

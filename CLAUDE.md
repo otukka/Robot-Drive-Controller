@@ -49,7 +49,7 @@ tools/        drivectl.py: reference UDP client, stdlib only
 scripts/      docker-build, setup-sdk, deploy, board-packages,
               render-diagrams, check-line-length, format
 packaging/    drive-controller.yaml (default config, every setting)
-external/     git submodules: rapidyaml, cxxopts, spdlog (pinned tags). Third-party, not ours
+external/     git submodules: rapidyaml, cxxopts, spdlog, asio (pinned tags). Third-party, not ours
 docs/         project documentation
 ```
 

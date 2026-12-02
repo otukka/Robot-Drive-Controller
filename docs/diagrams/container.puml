@@ -19,7 +19,7 @@ System_Ext(gamepad, "PS5 controller", "DualSense, USB or Bluetooth to the PC")
 
 System_Boundary(omega, "Onion Omega2S") {
   Container(app, "drive-controller", "C++17 executable, procd service", \
-    "Single-threaded poll() loop: protocol, Ackermann control, command watchdog")
+    "Single-threaded Asio event loop: protocol, Ackermann control, command watchdog")
   ContainerDb(conf, "drive-controller.yaml", "YAML file", \
     "Network, vehicle and servo parameters")
 }

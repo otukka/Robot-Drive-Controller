@@ -11,7 +11,7 @@ ContainerDb_Ext(conf, "drive-controller.yaml", "YAML file")
 
 Container_Boundary(app, "drive-controller") {
   Component(controller, "Controller", "app/", \
-    "poll() loop over UDP socket, timerfd tick and signalfd. \
+    "Asio io_context: UDP socket, steady_timer tick and signal_set. \
     Receive rules and sessions. Applies the command or the safe state each tick.")
   Component(protocol, "Protocol codec", "protocol/", \
     "Wire format encode and decode. No allocation.")

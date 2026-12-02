@@ -1,7 +1,8 @@
-// The UDP socket and the event loop on loopback: datagrams in and out, the
-// control tick, and an exit signal leading to the safe state. The controller
+// The UDP socket and the Asio event loop on loopback: datagrams in and out,
+// the control tick, and an exit signal leading to the safe state. The controller
 // runs on FakeI2cBus and FakePwm; time is the real monotonic clock.
 
+#include "app/asio_status.h"
 #include "app/controller.h"
 #include "app/event_loop.h"
 #include "app/udp_socket.h"
@@ -11,6 +12,8 @@
 #include "hal/monotonic_clock.h"
 #include "protocol/codec.h"
 
+#include <asio/error.hpp>
+#include <asio/io_context.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <spdlog/spdlog.h>
 
@@ -18,7 +21,6 @@
 #include <csignal>
 #include <cstdint>
 #include <poll.h>
-#include <pthread.h>
 #include <thread>
 #include <unistd.h>
 #include <vector>
@@ -80,20 +82,12 @@ void send(UdpSocket &socket, std::uint16_t port, const Message &msg) {
     socket.send_to(Endpoint{kLoopback, port}, buffer, size);
 }
 
-void unblock_exit_signals() {
-    sigset_t set;
-    sigemptyset(&set);
-    sigaddset(&set, SIGINT);
-    sigaddset(&set, SIGTERM);
-    sigaddset(&set, SIGHUP);
-    pthread_sigmask(SIG_UNBLOCK, &set, nullptr);
-}
-
 } // namespace
 
 TEST_CASE("UdpSocket: datagrams both ways on loopback") {
-    UdpSocket a;
-    UdpSocket b;
+    asio::io_context io;
+    UdpSocket a(io);
+    UdpSocket b(io);
     REQUIRE(a.open(0, kLoopback).is_ok());
     REQUIRE(b.open(0, kLoopback).is_ok());
     REQUIRE(a.local_port() != 0);
@@ -123,15 +117,17 @@ TEST_CASE("UdpSocket: datagrams both ways on loopback") {
 }
 
 TEST_CASE("UdpSocket: a port in use can't be bound twice") {
-    UdpSocket a;
-    UdpSocket b;
+    asio::io_context io;
+    UdpSocket a(io);
+    UdpSocket b(io);
     REQUIRE(a.open(0, kLoopback).is_ok());
     CHECK(b.open(a.local_port(), kLoopback).error() == EADDRINUSE);
 }
 
 TEST_CASE("EventLoop: packets, ticks, and SIGTERM leading to the safe state") {
     spdlog::set_level(spdlog::level::off);
-    REQUIRE(drive::app::block_exit_signals().is_ok());
+    EventLoop loop;
+    REQUIRE(loop.catch_exit_signals().is_ok());
 
     drive::fakes::FakeI2cBus bus;
     drive::fakes::FakePwm pwm;
@@ -141,21 +137,20 @@ TEST_CASE("EventLoop: packets, ticks, and SIGTERM leading to the safe state") {
     drive::config::DriveConfig config;
     config.network.command_timeout_ms = 5000; // don't let a slow test machine time out
 
-    UdpSocket socket;
+    UdpSocket socket(loop.context());
     REQUIRE(socket.open(0, kLoopback).is_ok());
     const std::uint16_t port = socket.local_port();
     Controller controller(config, bus, pwm, clock, socket, no_sleep);
     controller.start();
+    REQUIRE(loop.set_control_rate(config.control_hz).is_ok());
 
-    EventLoop loop;
-    REQUIRE(loop.open(config.control_hz).is_ok());
-
-    // A client on another thread: reset, drive, wait for the motors to turn,
-    // then send SIGTERM to the process. The exit signals are blocked in every
-    // thread (the mask is inherited), so the loop's signalfd takes it.
+    // A client on another thread, with its own io_context: reset, drive, wait
+    // for the motors to turn, then send SIGTERM to the process. The loop's
+    // signal_set catches it, whichever thread it is delivered to.
     bool client_ok = false;
     std::thread client([&] {
-        UdpSocket pc;
+        asio::io_context client_io;
+        UdpSocket pc(client_io);
         if (!pc.open(0, kLoopback).is_ok()) {
             ::kill(::getpid(), SIGTERM);
             return;
@@ -181,7 +176,6 @@ TEST_CASE("EventLoop: packets, ticks, and SIGTERM leading to the safe state") {
 
     const LoopResult result = loop.run(controller, socket);
     client.join();
-    unblock_exit_signals();
 
     CHECK(client_ok);
     CHECK(result.reason == LoopResult::Reason::Signal);
@@ -202,31 +196,45 @@ TEST_CASE("EventLoop: packets, ticks, and SIGTERM leading to the safe state") {
 
 TEST_CASE("EventLoop: a signal pending at start stops before any datagram") {
     spdlog::set_level(spdlog::level::off);
-    REQUIRE(drive::app::block_exit_signals().is_ok());
+    EventLoop loop;
+    REQUIRE(loop.catch_exit_signals().is_ok());
 
     drive::fakes::FakeI2cBus bus;
     drive::fakes::FakePwm pwm;
     bus.add_device(hiwonder::kDefaultAddress);
     drive::hal::MonotonicClock clock;
     drive::config::DriveConfig config;
-    UdpSocket socket;
+    UdpSocket socket(loop.context());
     REQUIRE(socket.open(0, kLoopback).is_ok());
     Controller controller(config, bus, pwm, clock, socket, no_sleep);
     controller.start();
-    EventLoop loop;
-    REQUIRE(loop.open(config.control_hz).is_ok());
+    REQUIRE(loop.set_control_rate(config.control_hz).is_ok());
 
-    UdpSocket pc;
+    asio::io_context client_io;
+    UdpSocket pc(client_io);
     REQUIRE(pc.open(0, kLoopback).is_ok());
     send(pc, socket.local_port(), protocol::make_ping(1));
-    REQUIRE(::raise(SIGINT) == 0); // pending: blocked
+    REQUIRE(::raise(SIGINT) == 0); // caught, waits for run()
 
     const LoopResult result = loop.run(controller, socket);
-    unblock_exit_signals();
     CHECK(result.reason == LoopResult::Reason::Signal);
     CHECK(result.signal == SIGINT);
     CHECK(socket.send_failures() == 0);
     std::vector<std::uint8_t> data;
     Endpoint from;
     CHECK_FALSE(receive_within(pc, 100, data, from)); // the PING got no PONG
+}
+
+TEST_CASE("EventLoop: a control rate of 0 is rejected") {
+    EventLoop loop;
+    CHECK(loop.set_control_rate(0).error() == EINVAL);
+    CHECK(loop.set_control_rate(50).is_ok());
+}
+
+TEST_CASE("to_status: errno values from Asio and std, EIO for the rest") {
+    CHECK(drive::app::to_status(std::error_code()).is_ok());
+    CHECK(drive::app::to_status(asio::error::address_in_use).error() == EADDRINUSE);
+    CHECK(drive::app::to_status(std::make_error_code(std::errc::invalid_argument)).error() ==
+          EINVAL);
+    CHECK(drive::app::to_status(asio::error::eof).error() == EIO);
 }

@@ -63,6 +63,7 @@ cmake/toolchain-omega2s.cmake     OpenWrt SDK cross toolchain
 external/rapidyaml                YAML parser (git submodule, pinned tag)
 external/cxxopts                  command-line options (git submodule, pinned tag)
 external/spdlog                   logging (git submodule, pinned tag)
+external/asio                     event loop, standalone Asio (git submodule, pinned tag)
 src/
   protocol/   wire format encode/decode (pure)
   hal/        I2cBus, PwmChannel and Clock interfaces, Linux implementations
@@ -87,9 +88,12 @@ Design choices that hold across all steps:
 - Hardware access goes through small interfaces (`I2cBus`, `PwmChannel`,
   `Clock`). Drivers and logic depend only on those interfaces, so host unit
   tests can use fakes.
-- The event loop is single-threaded and uses `poll()` on a UDP socket,
-  a `timerfd` (control tick) and a `signalfd` (SIGINT/SIGTERM). No threads and
-  no external libraries.
+- The event loop is single-threaded: an Asio `io_context` with the UDP
+  socket, a `steady_timer` (control tick) and a `signal_set`
+  (SIGINT/SIGTERM/SIGHUP). Standalone Asio, header-only, git submodule in
+  `external/`, pinned tag. No threads. (User decision, 2026-12-02; it
+  replaced a hand-written `poll()` loop over a `timerfd` and a
+  `signalfd`.)
 - The MT7688 has no FPU. Floats are fine at the control rate (~50 Hz), but
   the wire format uses fixed-point integers.
 - Odometry is computed on the PC. The controller sends raw encoder totals,
@@ -257,7 +261,7 @@ in Step 8.*
   `lockout_id` clears the reasons whose cause has gone (re-initialising the
   driver and re-centring the servo as needed). DRIVE has no effect while
   locked out, and after a RESET the robot drives only on the next DRIVE.
-- `app/controller`: the `poll()` loop described above. Order of events:
+- `app/controller`: the event loop described above. Order of events:
   - On start: load config, open hardware, **safe state first**, then
     initialise the driver.
   - Each control tick: apply the command or the safe state, read the encoders,

@@ -1,6 +1,6 @@
 // drive-controller entry point. See docs/controller.md.
 //
-// Order: block the exit signals, load the config, bind the UDP port, open
+// Order: catch the exit signals, load the config, bind the UDP port, open
 // the hardware, then the controller's start (safe state first, then the
 // motor driver's init), then the event loop. Every way out of the loop puts
 // the outputs in the safe state before exit.
@@ -73,7 +73,8 @@ int usage_error(const cxxopts::Options &parser, const std::string &reason) {
 int main(int argc, char **argv) {
     // First, so a SIGTERM during startup waits for the loop (and the safe
     // state) instead of killing the process half-way.
-    const hal::Status blocked = app::block_exit_signals();
+    app::EventLoop loop;
+    const hal::Status caught = loop.catch_exit_signals();
 
     cxxopts::Options parser = make_parser();
     cxxopts::ParseResult args;
@@ -100,8 +101,8 @@ int main(int argc, char **argv) {
         return usage_error(parser, "empty config file name");
     }
     start_logging(args.count("verbose") > 0 ? spdlog::level::debug : spdlog::level::info);
-    if (!blocked.is_ok()) {
-        spdlog::error("can't block exit signals: {}", hal::to_string(blocked));
+    if (!caught.is_ok()) {
+        spdlog::error("can't catch exit signals: {}", hal::to_string(caught));
         return kExitError;
     }
 
@@ -124,17 +125,16 @@ int main(int argc, char **argv) {
 
     // Bind before touching the hardware, so a second instance stops here
     // instead of re-centring the servo under the running one.
-    app::UdpSocket socket;
+    app::UdpSocket socket(loop.context());
     const hal::Status bound = socket.open(config.network.port);
     if (!bound.is_ok()) {
         spdlog::error("can't bind UDP port {}: {}", static_cast<unsigned>(config.network.port),
                       hal::to_string(bound));
         return kExitError;
     }
-    app::EventLoop loop;
-    const hal::Status opened = loop.open(config.control_hz);
-    if (!opened.is_ok()) {
-        spdlog::error("can't set up the event loop: {}", hal::to_string(opened));
+    const hal::Status rate = loop.set_control_rate(config.control_hz);
+    if (!rate.is_ok()) {
+        spdlog::error("can't set up the event loop: {}", hal::to_string(rate));
         return kExitError;
     }
 

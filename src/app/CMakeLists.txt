@@ -3,13 +3,15 @@
 # parses the options with cxxopts, and their hardware: hardware_linux.cpp for
 # the board, hardware_fake.cpp for a PC without hardware.
 target_sources(drive_core PRIVATE
+    asio_status.cpp
     controller.cpp
     drop_counts.cpp
     event_loop.cpp
     udp_socket.cpp
     version.cpp)
-# Logging is spdlog's default logger, which main() points at stderr.
-target_link_libraries(drive_core PUBLIC spdlog::spdlog)
+# Logging is spdlog's default logger, which main() points at stderr. The event
+# loop and the socket are built on Asio, whose types are in their headers.
+target_link_libraries(drive_core PUBLIC spdlog::spdlog asio)
 
 add_executable(drive-controller main.cpp hardware_linux.cpp)
 target_link_libraries(drive-controller PRIVATE drive_core drive_warnings cxxopts::cxxopts)
