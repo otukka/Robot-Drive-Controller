@@ -43,7 +43,7 @@ Feedback example_feedback() {
     f.speed_right_mm_s = 502;
     f.supply_mv = 4222;
     f.status.set(StatusFlag::Limited);
-    f.latch_id = 3;
+    f.lockout_id = 3;
     f.last_rx_seq = 258;
     return f;
 }
@@ -54,7 +54,7 @@ Pong example_pong() {
     p.timestamp_ms = 123500;
     p.status.set(StatusFlag::Estop);
     p.status.set(StatusFlag::SafeState);
-    p.latch_id = 4;
+    p.lockout_id = 4;
     return p;
 }
 
@@ -147,11 +147,11 @@ TEST_CASE("STOP, PING and ESTOP round trip") {
 }
 
 TEST_CASE("RESET round trip") {
-    const std::uint16_t latch_id = GENERATE(0, 1, 0x8000, 0xffff);
-    const Message msg = decode_ok(encode_to_bytes(make_reset(77, latch_id)));
+    const std::uint16_t lockout_id = GENERATE(0, 1, 0x8000, 0xffff);
+    const Message msg = decode_ok(encode_to_bytes(make_reset(77, lockout_id)));
     CHECK(msg.type == MsgType::Reset);
     CHECK(msg.seq == 77);
-    CHECK(msg.reset.latch_id == latch_id);
+    CHECK(msg.reset.lockout_id == lockout_id);
 }
 
 TEST_CASE("FEEDBACK round trip") {
@@ -163,7 +163,7 @@ TEST_CASE("FEEDBACK round trip") {
     f.speed_right_mm_s = 1234;
     f.supply_mv = 65535;
     f.status = StatusFlags(0xffff); // reserved bits survive too
-    f.latch_id = 0xfffe;
+    f.lockout_id = 0xfffe;
     f.last_rx_seq = 0x8001;
 
     const Message msg = decode_ok(encode_to_bytes(make_feedback(42, f)));
@@ -176,7 +176,7 @@ TEST_CASE("FEEDBACK round trip") {
     CHECK(msg.feedback.speed_right_mm_s == f.speed_right_mm_s);
     CHECK(msg.feedback.supply_mv == f.supply_mv);
     CHECK(msg.feedback.status.bits() == 0xffff);
-    CHECK(msg.feedback.latch_id == f.latch_id);
+    CHECK(msg.feedback.lockout_id == f.lockout_id);
     CHECK(msg.feedback.last_rx_seq == f.last_rx_seq);
 }
 
@@ -185,14 +185,14 @@ TEST_CASE("PONG round trip") {
     p.ping_seq = 0x1234;
     p.timestamp_ms = 0x89abcdef;
     p.status = StatusFlags(0x8001);
-    p.latch_id = 0xbeef;
+    p.lockout_id = 0xbeef;
     const Message msg = decode_ok(encode_to_bytes(make_pong(9, p)));
     CHECK(msg.type == MsgType::Pong);
     CHECK(msg.seq == 9);
     CHECK(msg.pong.ping_seq == 0x1234);
     CHECK(msg.pong.timestamp_ms == 0x89abcdef);
     CHECK(msg.pong.status.bits() == 0x8001);
-    CHECK(msg.pong.latch_id == 0xbeef);
+    CHECK(msg.pong.lockout_id == 0xbeef);
 }
 
 TEST_CASE("decoding the golden bytes gives the example values") {
@@ -211,19 +211,19 @@ TEST_CASE("decoding the golden bytes gives the example values") {
     CHECK(fb.feedback.speed_right_mm_s == want.speed_right_mm_s);
     CHECK(fb.feedback.supply_mv == want.supply_mv);
     CHECK(fb.feedback.status.bits() == want.status.bits());
-    CHECK(fb.feedback.latch_id == want.latch_id);
+    CHECK(fb.feedback.lockout_id == want.lockout_id);
     CHECK(fb.feedback.last_rx_seq == want.last_rx_seq);
 
     const Message reset = decode_ok(kGoldenReset);
     CHECK(reset.seq == 262);
-    CHECK(reset.reset.latch_id == 4);
+    CHECK(reset.reset.lockout_id == 4);
 
     const Message pong = decode_ok(kGoldenPong);
     CHECK(pong.pong.ping_seq == 260);
     CHECK(pong.pong.status.has(StatusFlag::Estop));
     CHECK(pong.pong.status.has(StatusFlag::SafeState));
-    CHECK(pong.pong.status.latched());
-    CHECK(pong.pong.latch_id == 4);
+    CHECK(pong.pong.status.locked_out());
+    CHECK(pong.pong.lockout_id == 4);
 }
 
 TEST_CASE("encode refuses a short buffer or an unknown type") {
@@ -262,7 +262,7 @@ TEST_CASE("packets with extra bytes are rejected") {
     stop[3] = static_cast<std::uint8_t>(MsgType::Stop);
     CHECK(decode_status(stop) == DecodeStatus::BadLength);
 
-    // A RESET without its latch_id, and an ESTOP with one.
+    // A RESET without its lockout_id, and an ESTOP with one.
     Bytes reset = kGoldenEstop;
     reset[3] = static_cast<std::uint8_t>(MsgType::Reset);
     CHECK(decode_status(reset) == DecodeStatus::BadLength);
@@ -316,30 +316,30 @@ TEST_CASE("a failed decode leaves the output unchanged") {
 TEST_CASE("status flags") {
     StatusFlags s;
     CHECK(s.bits() == 0);
-    CHECK_FALSE(s.latched());
+    CHECK_FALSE(s.locked_out());
     s.set(StatusFlag::Timeout);
     s.set(StatusFlag::SafeState);
     CHECK(s.has(StatusFlag::Timeout));
     CHECK(s.has(StatusFlag::SafeState));
     CHECK_FALSE(s.has(StatusFlag::NoMotorPower));
-    CHECK(s.latched());
+    CHECK(s.locked_out());
     CHECK(s.bits() == 0x0101);
     s.set(StatusFlag::Timeout, false);
     CHECK(s.bits() == 0x0100);
-    CHECK_FALSE(s.latched()); // state flags aren't latch reasons
+    CHECK_FALSE(s.locked_out()); // state flags aren't lockout reasons
     s.set(StatusFlag::Limited);
-    CHECK_FALSE(s.latched());
+    CHECK_FALSE(s.locked_out());
     s.clear(StatusFlag::SafeState);
     s.clear(StatusFlag::Limited);
     CHECK(s.bits() == 0);
 
-    // Every latch reason latches.
+    // Every lockout reason locks out.
     for (StatusFlag reason :
          {StatusFlag::Timeout, StatusFlag::NoMotorPower, StatusFlag::MotorDriverError,
           StatusFlag::ServoError, StatusFlag::Estop, StatusFlag::Startup}) {
         StatusFlags one;
         one.set(reason);
-        CHECK(one.latched());
+        CHECK(one.locked_out());
     }
 
     // The documented bit positions.
@@ -351,7 +351,7 @@ TEST_CASE("status flags") {
     CHECK(static_cast<std::uint16_t>(StatusFlag::Startup) == 0x0020);
     CHECK(static_cast<std::uint16_t>(StatusFlag::SafeState) == 0x0100);
     CHECK(static_cast<std::uint16_t>(StatusFlag::Limited) == 0x0200);
-    CHECK(kLatchReasons == 0x003f);
+    CHECK(kLockoutReasons == 0x003f);
     CHECK(kKnownStatusFlags == 0x033f);
 }
 

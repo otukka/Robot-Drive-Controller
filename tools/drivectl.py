@@ -56,15 +56,15 @@ PAYLOADS = {
     STOP: struct.Struct("<"),
     PING: struct.Struct("<"),
     ESTOP: struct.Struct("<"),
-    RESET: struct.Struct("<H"),  # latch_id
+    RESET: struct.Struct("<H"),  # lockout_id
     # timestamp_ms, encoder_left, encoder_right, speed_left_mm_s,
-    # speed_right_mm_s, supply_mv, status, latch_id, last_rx_seq
+    # speed_right_mm_s, supply_mv, status, lockout_id, last_rx_seq
     FEEDBACK: struct.Struct("<IiihhHHHH"),
-    PONG: struct.Struct("<HIHH"),  # ping_seq, timestamp_ms, status, latch_id
+    PONG: struct.Struct("<HIHH"),  # ping_seq, timestamp_ms, status, lockout_id
 }
 
 STATUS_FLAGS = (
-    # Latch reasons (low byte)
+    # Lockout reasons (low byte)
     (0x0001, "TIMEOUT"),
     (0x0002, "NO_MOTOR_POWER"),
     (0x0004, "MOTOR_DRIVER_ERROR"),
@@ -75,7 +75,7 @@ STATUS_FLAGS = (
     (0x0100, "SAFE_STATE"),
     (0x0200, "LIMITED"),
 )
-LATCH_REASONS = 0x003F
+LOCKOUT_REASONS = 0x003F
 FLAG_ESTOP = 0x0010
 
 INT16_MIN, INT16_MAX = -(1 << 15), (1 << 15) - 1
@@ -106,7 +106,7 @@ class Estop:
 @dataclasses.dataclass(frozen=True)
 class Reset:
     seq: int
-    latch_id: int
+    lockout_id: int
 
 
 @dataclasses.dataclass(frozen=True)
@@ -119,7 +119,7 @@ class Feedback:
     speed_right_mm_s: int
     supply_mv: int
     status: int
-    latch_id: int
+    lockout_id: int
     last_rx_seq: int
 
 
@@ -129,7 +129,7 @@ class Pong:
     ping_seq: int
     timestamp_ms: int
     status: int
-    latch_id: int
+    lockout_id: int
 
 
 _TYPE_OF = {
@@ -198,10 +198,10 @@ def flag_names(status):
     return names
 
 
-def is_latched(status):
-    """True if any latch reason is set: the controller ignores DRIVE until a
+def is_locked_out(status):
+    """True if any lockout reason is set: the controller ignores DRIVE until a
     RESET clears them."""
-    return bool(status & LATCH_REASONS)
+    return bool(status & LOCKOUT_REASONS)
 
 
 def seq_newer(seq, last):
@@ -266,8 +266,8 @@ class Client:
     def send_estop(self):
         return self._send(Estop(self.seq))
 
-    def send_reset(self, latch_id):
-        return self._send(Reset(self.seq, latch_id & 0xFFFF))
+    def send_reset(self, lockout_id):
+        return self._send(Reset(self.seq, lockout_id & 0xFFFF))
 
     def receive(self, timeout):
         """Waits up to timeout seconds for one datagram. Returns the decoded
@@ -309,7 +309,7 @@ class Printer:
         self.json = json_lines
         self.show_feedback = show_feedback
         self.out = out or sys.stdout
-        self.last_status = None  # (status, latch_id) from the latest FEEDBACK or PONG
+        self.last_status = None  # (status, lockout_id) from the latest FEEDBACK or PONG
         self.pongs = 0
         self.rtts = []
 
@@ -321,7 +321,7 @@ class Printer:
 
     def message(self, client, msg):
         if isinstance(msg, (Feedback, Pong)):
-            self.last_status = (msg.status, msg.latch_id)
+            self.last_status = (msg.status, msg.lockout_id)
         if isinstance(msg, Feedback):
             if not self.show_feedback:
                 return
@@ -332,7 +332,7 @@ class Printer:
                 f"enc={msg.encoder_left}/{msg.encoder_right} "
                 f"speed={msg.speed_left_mm_s}/{msg.speed_right_mm_s}mm/s "
                 f"supply={msg.supply_mv}mV last_rx_seq={msg.last_rx_seq} "
-                f"latch_id={msg.latch_id} flags={','.join(flags) or '-'}"
+                f"lockout_id={msg.lockout_id} flags={','.join(flags) or '-'}"
             )
             self._emit(record, text)
         elif isinstance(msg, Pong):
@@ -345,7 +345,7 @@ class Printer:
             rtt_text = "?" if rtt is None else f"{rtt:.1f}ms"
             text = (
                 f"PONG seq={msg.seq} ping_seq={msg.ping_seq} t={msg.timestamp_ms}ms "
-                f"rtt={rtt_text} latch_id={msg.latch_id} flags={','.join(flags) or '-'}"
+                f"rtt={rtt_text} lockout_id={msg.lockout_id} flags={','.join(flags) or '-'}"
             )
             self._emit(record, text)
 
@@ -370,7 +370,7 @@ class Printer:
             }
         if self.last_status is not None:
             record["last_flags"] = flag_names(self.last_status[0])
-            record["latch_id"] = self.last_status[1]
+            record["lockout_id"] = self.last_status[1]
         if self.json:
             print(json.dumps(record), file=self.out, flush=True)
             return
@@ -383,9 +383,9 @@ class Printer:
         if self.last_status is not None:
             parts.append("last flags " + (",".join(record["last_flags"]) or "-"))
         print("drivectl: " + ", ".join(parts), file=sys.stderr)
-        if self.last_status is not None and is_latched(self.last_status[0]):
+        if self.last_status is not None and is_locked_out(self.last_status[0]):
             print(
-                "drivectl: the controller is latched and ignores DRIVE; "
+                "drivectl: the controller is locked out and ignores DRIVE; "
                 "clear it with 'reset' or 'drive --reset'",
                 file=sys.stderr,
             )
@@ -442,44 +442,45 @@ REPLY_TIMEOUT = 0.5  # seconds to wait for a PONG or a FEEDBACK reply
 RESET_ATTEMPTS = 3
 
 
-def reset_latch(client, printer):
-    """Clears the controller's latch: PING for the current latch_id, RESET with
+def clear_lockout(client, printer):
+    """Clears the controller's lockout: PING for the current lockout_id, RESET with
     it, and wait for the FEEDBACK reply. Returns True when the controller
-    reports no latch reason."""
+    reports no lockout reason."""
     for _ in range(RESET_ATTEMPTS):
         client.send_ping()
         pong = wait_for(client, printer, lambda m: isinstance(m, Pong), REPLY_TIMEOUT)
         if pong is None:
             continue
-        if not is_latched(pong.status):
-            printer.event("reset", "not latched", ok=True, latch_id=pong.latch_id, flags=[])
+        if not is_locked_out(pong.status):
+            printer.event("reset", "not locked out", ok=True, lockout_id=pong.lockout_id, flags=[])
             return True
-        client.send_reset(pong.latch_id)
+        client.send_reset(pong.lockout_id)
         # The controller answers RESET with a FEEDBACK. Periodic FEEDBACK may
-        # come first, so wait for one that shows the result: unlatched, or a
-        # different latch_id (a new latching event: start over).
+        # come first, so wait for one that shows the result: not locked out, or a
+        # different lockout_id (a new lockout event: start over).
         reply = wait_for(
             client,
             printer,
             lambda m: isinstance(m, Feedback)
-            and (not is_latched(m.status) or m.latch_id != pong.latch_id),
+            and (not is_locked_out(m.status) or m.lockout_id != pong.lockout_id),
             REPLY_TIMEOUT,
         )
-        if reply is not None and not is_latched(reply.status):
-            printer.event("reset", "latch cleared", ok=True, latch_id=reply.latch_id, flags=[])
+        if reply is not None and not is_locked_out(reply.status):
+            printer.event("reset", "lockout cleared", ok=True,
+                          lockout_id=reply.lockout_id, flags=[])
             return True
-    status, latch_id = printer.last_status or (0, 0)
-    reasons = flag_names(status & LATCH_REASONS)
+    status, lockout_id = printer.last_status or (0, 0)
+    reasons = flag_names(status & LOCKOUT_REASONS)
     if printer.last_status is None:
         text = "reset failed: no reply from the controller"
     else:
-        text = "reset failed, still latched: " + (",".join(reasons) or "-")
-    printer.event("reset", text, ok=False, latch_id=latch_id, flags=reasons)
+        text = "reset failed, still locked out: " + (",".join(reasons) or "-")
+    printer.event("reset", text, ok=False, lockout_id=lockout_id, flags=reasons)
     return False
 
 
 def cmd_reset(client, printer, args):
-    return 0 if reset_latch(client, printer) else 1
+    return 0 if clear_lockout(client, printer) else 1
 
 
 def cmd_estop(client, printer, args):
@@ -495,13 +496,13 @@ def cmd_estop(client, printer, args):
     if reply is None:
         printer.event("estop", "ESTOP not confirmed: no reply", ok=False)
         return 1
-    text = f"ESTOP latched, latch_id {reply.latch_id}"
-    printer.event("estop", text, ok=True, latch_id=reply.latch_id)
+    text = f"ESTOP: locked out, lockout_id {reply.lockout_id}"
+    printer.event("estop", text, ok=True, lockout_id=reply.lockout_id)
     return 0
 
 
 def cmd_drive(client, printer, args):
-    if args.reset and not reset_latch(client, printer):
+    if args.reset and not clear_lockout(client, printer):
         return 1
     stream(
         client,
@@ -591,7 +592,7 @@ def build_parser():
     drive.add_argument(
         "--reset",
         action="store_true",
-        help="clear the controller's latch first (see 'reset'); give up if it stays latched",
+        help="clear the controller's lockout first (see 'reset'); give up if it stays locked out",
     )
     drive.add_argument(
         "--no-stop",
@@ -620,12 +621,12 @@ def build_parser():
     ping.set_defaults(func=cmd_ping)
 
     estop = sub.add_parser(
-        "estop", help="send ESTOP: latch the safe state until a RESET (works from any client)"
+        "estop", help="send ESTOP: lock out in the safe state until a RESET (works from any client)"
     )
     estop.set_defaults(func=cmd_estop)
 
     reset = sub.add_parser(
-        "reset", help="clear the controller's latch (ESTOP, timeout, fault, startup)"
+        "reset", help="clear the controller's lockout (ESTOP, timeout, fault, startup)"
     )
     reset.set_defaults(func=cmd_reset)
 

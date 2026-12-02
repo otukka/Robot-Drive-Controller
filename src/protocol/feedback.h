@@ -18,7 +18,7 @@ struct Feedback {
     std::int16_t speed_right_mm_s = 0;
     std::uint16_t supply_mv = 0; // motor driver register 0; 0 = no valid reading
     StatusFlags status;
-    std::uint16_t latch_id = 0;    // changes on every latching event
+    std::uint16_t lockout_id = 0;  // changes on every lockout event
     std::uint16_t last_rx_seq = 0; // seq of the last DRIVE or STOP accepted from the peer
 };
 

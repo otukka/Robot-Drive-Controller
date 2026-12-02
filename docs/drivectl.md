@@ -21,22 +21,22 @@ tools/drivectl.py reset
 ```
 
 - `ping`: sends `--count` PINGs (default 4) at `--rate` (default 1 Hz) and
-  prints each PONG with its round-trip time, status flags and `latch_id`.
+  prints each PONG with its round-trip time, status flags and `lockout_id`.
   Exits with status 1 if no PONG came back.
 - `drive`: streams DRIVE at `--rate` (default 20 Hz) for `--duration`
   seconds (default 1), then sends 3 STOPs one period apart. Speed is in mm/s
   (+ forward), steering in mrad (+ left). With `--reset` it first clears the
-  controller's latch, as `reset` does, and exits with status 1 without
+  controller's lockout, as `reset` does, and exits with status 1 without
   driving if that fails.
 - `stop`: sends STOP at `--rate` for `--duration` (default 0.15 s, which is
   3 packets at 20 Hz). A long `--duration` holds the robot stopped while
   printing its feedback.
 - `estop`: sends 3 ESTOPs and waits for the controller to confirm the
-  `ESTOP` latch. Works while another client is driving. Exits with status 1
+  `ESTOP` lockout. Works while another client is driving. Exits with status 1
   if no confirmation came back.
-- `reset`: clears the controller's latch. It sends PING, takes the
-  `latch_id` from the PONG, sends RESET with it and checks the reply, up to
-  3 times. Exits with status 0 if the controller is no longer latched (or
+- `reset`: clears the controller's lockout. It sends PING, takes the
+  `lockout_id` from the PONG, sends RESET with it and checks the reply, up to
+  3 times. Exits with status 0 if the controller is no longer locked out (or
   wasn't), and 1 with the remaining reasons if it still is.
 
 Every command sends at least one packet. Sends run on a fixed schedule, and
@@ -56,23 +56,23 @@ Without `--host`, the address comes from `DRIVE_HOST`, or else from the host
 part of `DRIVE_BOARD` (`root@192.168.0.229` gives `192.168.0.229`), the same
 variable the board scripts use ([dev-bed.md](dev-bed.md)).
 
-## Latching
+## Lockout
 
-The controller starts latched (reason `STARTUP`), and latches again on an
-ESTOP, on a command timeout while driving, and on a fault. While latched it
-ignores DRIVE. See [protocol.md](protocol.md#latching-and-reset). So:
+The controller starts locked out (reason `STARTUP`), and locks out again on
+an ESTOP, on a command timeout while driving, and on a fault. While locked
+out it ignores DRIVE. See [protocol.md](protocol.md#lockout-and-reset). So:
 
 - After the controller starts, run `reset` (or `drive --reset`) once before
   driving.
-- When a `drive` run ends latched, drivectl says so after the summary.
+- When a `drive` run ends locked out, drivectl says so after the summary.
 - `reset` is the deliberate operator step. Don't script it to run after
   every failure.
 
 ## Stopping
 
 - At the normal end, `drive` sends 3 STOPs. With `--no-stop` it just stops
-  sending, so the controller's command timeout stops the robot and latches
-  it. The HIL tests use that to measure the timeout.
+  sending, so the controller's command timeout stops the robot and locks
+  it out. The HIL tests use that to measure the timeout.
 - Ctrl-C or SIGTERM during `drive` or `stop` sends 3 STOPs before exiting,
   with or without `--no-stop`.
 - The controller takes DRIVE and STOP from one sender at a time. While
@@ -87,9 +87,9 @@ Human-readable, one line per message:
 
 ```text
 FEEDBACK seq=12 t=123456ms enc=1000/-1000 speed=498/502mm/s supply=4222mV
-    last_rx_seq=40 latch_id=1 flags=-
-PONG seq=13 ping_seq=2 t=123460ms rtt=2.3ms latch_id=1 flags=STARTUP,SAFE_STATE
-drivectl: latch cleared
+    last_rx_seq=40 lockout_id=1 flags=-
+PONG seq=13 ping_seq=2 t=123460ms rtt=2.3ms lockout_id=1 flags=STARTUP,SAFE_STATE
+drivectl: lockout cleared
 drivectl: sent 24, received 21, lost 0, last flags SAFE_STATE
 ```
 
@@ -102,10 +102,10 @@ With `--json`, every line on stdout is a JSON object with a `type` of
 
 - `feedback` and `pong` have the protocol field names plus `flags`, a list
   of flag names. `pong` also has `rtt_ms`.
-- `estop` and `reset` have `ok` (true or false), and `latch_id` and `flags`
-  (the remaining latch reasons) when known.
+- `estop` and `reset` have `ok` (true or false), and `lockout_id` and `flags`
+  (the remaining lockout reasons) when known.
 - `summary` has `sent`, `received`, `lost`, `bad` (undecodable datagrams),
-  `pongs`, and `rtt_ms`, `last_flags` and `latch_id` when there is data for
+  `pongs`, and `rtt_ms`, `last_flags` and `lockout_id` when there is data for
   them.
 
 ## Examples
@@ -119,8 +119,8 @@ tools/drivectl.py drive 200 0 --duration 2        # 0.2 m/s straight for 2 s
 tools/drivectl.py drive 150 300 --duration 1      # forward, turning left
 tools/drivectl.py --json -q drive 200 0 --duration 0.5 --no-stop
 tools/drivectl.py stop --duration 10              # hold stopped, watch feedback
-tools/drivectl.py estop                           # latch stopped, from any terminal
-tools/drivectl.py drive 200 0 --reset             # clear the latch, then drive
+tools/drivectl.py estop                           # lock out stopped, from any terminal
+tools/drivectl.py drive 200 0 --reset             # clear the lockout, then drive
 ```
 
 The controller's UDP port must be reachable from the PC. On the bench board

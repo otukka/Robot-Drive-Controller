@@ -6,7 +6,7 @@
 // docs/drivers.md and docs/motor-driver.md.
 //
 // The driver doesn't decide when to stop: the caller (the controller) puts
-// the motors in the safe state with stop() and latches faults. The board
+// the motors in the safe state with stop() and locks out on faults. The board
 // keeps the last speed it was given until a new write or a power loss.
 
 #include "drivers/encoder_totals.h"

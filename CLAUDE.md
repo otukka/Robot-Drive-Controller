@@ -68,7 +68,7 @@ procd init script in `packaging/`. See
 # Lint:   TODO
 # I2C probe (read-only): /tmp/hal-probe supply|encoders|read REG N   (docs/hal.md)
 # Drive client: tools/drivectl.py [--host H] ping|drive|stop|estop|reset   (docs/drivectl.md)
-#   drive, stop and reset move or unlatch the robot when the controller runs: ask first
+#   drive, stop and reset move the robot or clear its lockout when the controller runs: ask first
 # Diagrams: scripts/render-diagrams.sh   (Docker; PlantUML + C4)
 # Board packages vs factory image: scripts/board-packages.sh [root@<board>]
 # Line length: scripts/check-line-length.sh [files]

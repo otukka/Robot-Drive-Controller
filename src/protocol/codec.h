@@ -44,7 +44,7 @@ Message make_drive(std::uint16_t seq, std::int16_t speed_mm_s, std::int16_t stee
 Message make_stop(std::uint16_t seq);
 Message make_ping(std::uint16_t seq);
 Message make_estop(std::uint16_t seq);
-Message make_reset(std::uint16_t seq, std::uint16_t latch_id);
+Message make_reset(std::uint16_t seq, std::uint16_t lockout_id);
 Message make_feedback(std::uint16_t seq, const Feedback &feedback);
 Message make_pong(std::uint16_t seq, const Pong &pong);
 

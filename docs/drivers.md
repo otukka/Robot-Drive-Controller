@@ -5,10 +5,10 @@ rear-wheel motors and `SteeringDriver` for the steering. They reach the
 hardware only through the [HAL](hal.md) interfaces (`I2cBus`,
 `PwmChannel`), so the unit tests run them against the fakes.
 
-Neither driver decides when to go to the safe state or latches anything.
+Neither driver decides when to go to the safe state or locks anything out.
 The controller does that: it calls `stop()` and `centre()`, and turns the
-errors the drivers return into latch reasons (see
-[protocol.md](protocol.md#latching-and-reset)).
+errors the drivers return into lockout reasons (see
+[protocol.md](protocol.md#lockout-and-reset)).
 
 Like the HAL, the drivers don't throw. Every call that touches the hardware
 returns a `hal::Status`.

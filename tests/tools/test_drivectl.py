@@ -101,11 +101,11 @@ class CodecTest(unittest.TestCase):
         self.assertEqual(d.flag_names(0x0030), ["ESTOP", "STARTUP"])
         self.assertEqual(d.flag_names(0x8004), ["MOTOR_DRIVER_ERROR", "0x8000"])
 
-    def test_latched(self):
+    def test_locked_out(self):
         for bit in (0x01, 0x02, 0x04, 0x08, 0x10, 0x20):
-            self.assertTrue(d.is_latched(bit | 0x0100))
-        self.assertFalse(d.is_latched(0))
-        self.assertFalse(d.is_latched(0x0300))  # state flags only
+            self.assertTrue(d.is_locked_out(bit | 0x0100))
+        self.assertFalse(d.is_locked_out(0))
+        self.assertFalse(d.is_locked_out(0x0300))  # state flags only
 
     def test_seq_arithmetic(self):
         self.assertTrue(d.seq_newer(1, 0))
@@ -125,15 +125,15 @@ STARTUP = 0x0020
 
 
 class FakeController:
-    """Answers on loopback like the controller would, with the latch rules of
+    """Answers on loopback like the controller would, with the lockout rules of
     docs/protocol.md: PONG for PING, one FEEDBACK per DRIVE or STOP, and an
     immediate FEEDBACK for ESTOP and RESET. Records what it receives.
 
-    latched: start with the STARTUP latch reason, as the real controller does.
-    stuck: latch reasons a RESET can't clear (a fault that persists).
+    locked_out: start with the STARTUP lockout reason, as the real controller does.
+    stuck: lockout reasons a RESET can't clear (a fault that persists).
     """
 
-    def __init__(self, drop_every=0, latched=False, stuck=0):
+    def __init__(self, drop_every=0, locked_out=False, stuck=0):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))
         self.sock.settimeout(0.05)
@@ -141,9 +141,9 @@ class FakeController:
         self.received = []
         self.seq = 0
         self.drop_every = drop_every  # skip every Nth reply seq (simulated loss)
-        self.reasons = (STARTUP if latched else 0) | stuck
+        self.reasons = (STARTUP if locked_out else 0) | stuck
         self.stuck = stuck
-        self.latch_id = 1 if self.reasons else 0
+        self.lockout_id = 1 if self.reasons else 0
         self.driving = False
         self.running = True
         self.thread = threading.Thread(target=self._run, daemon=True)
@@ -157,9 +157,9 @@ class FakeController:
         self.thread.join()
         self.sock.close()
 
-    def _latch(self, reason):
+    def _lock_out(self, reason):
         self.reasons |= reason
-        self.latch_id = (self.latch_id + 1) & 0xFFFF
+        self.lockout_id = (self.lockout_id + 1) & 0xFFFF
         self.driving = False
 
     def _status(self):
@@ -174,7 +174,7 @@ class FakeController:
     def _feedback(self, last_rx_seq, addr):
         speed = 300 if self.driving else 0
         feedback = d.Feedback(
-            self.seq, 1000, 0, 0, speed, speed, 4222, self._status(), self.latch_id, last_rx_seq
+            self.seq, 1000, 0, 0, speed, speed, 4222, self._status(), self.lockout_id, last_rx_seq
         )
         self._reply(feedback, addr)
 
@@ -187,13 +187,13 @@ class FakeController:
             msg = d.decode(data)
             self.received.append(msg)
             if isinstance(msg, d.Ping):
-                pong = d.Pong(self.seq, msg.seq, 1000, self._status(), self.latch_id)
+                pong = d.Pong(self.seq, msg.seq, 1000, self._status(), self.lockout_id)
                 self._reply(pong, addr)
             elif isinstance(msg, d.Estop):
-                self._latch(d.FLAG_ESTOP)
+                self._lock_out(d.FLAG_ESTOP)
                 self._feedback(msg.seq, addr)
             elif isinstance(msg, d.Reset):
-                if msg.latch_id == self.latch_id:
+                if msg.lockout_id == self.lockout_id:
                     self.reasons &= self.stuck
                 self._feedback(msg.seq, addr)
             else:
@@ -293,21 +293,21 @@ class CliTest(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("sent 1", text)
 
-    def test_reset_clears_the_latch(self):
-        with FakeController(latched=True) as fake:
+    def test_reset_clears_the_lockout(self):
+        with FakeController(locked_out=True) as fake:
             status, lines, _ = run_cli("--host", "127.0.0.1", "--port", str(fake.port), "--json",
                                        "reset")  # fmt: skip
             received = list(fake.received)
             self.assertEqual(fake.reasons, 0)
         self.assertEqual(status, 0)
-        # PING for the latch_id, then RESET with it.
+        # PING for the lockout_id, then RESET with it.
         self.assertIsInstance(received[0], d.Ping)
         self.assertEqual(received[1], d.Reset(1, 1))
         events = [r for r in lines if r["type"] == "reset"]
         self.assertEqual(events[-1]["ok"], True)
         self.assertEqual(lines[-1]["last_flags"], ["SAFE_STATE"])
 
-    def test_reset_when_not_latched(self):
+    def test_reset_when_not_locked_out(self):
         with FakeController() as fake:
             status, lines, _ = run_cli("--host", "127.0.0.1", "--port", str(fake.port), "--json",
                                        "reset")  # fmt: skip
@@ -317,7 +317,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual([r["ok"] for r in lines if r["type"] == "reset"], [True])
 
     def test_reset_fails_on_a_persistent_fault(self):
-        with FakeController(latched=True, stuck=0x0004) as fake:
+        with FakeController(locked_out=True, stuck=0x0004) as fake:
             status, lines, _ = run_cli("--host", "127.0.0.1", "--port", str(fake.port), "--json",
                                        "reset")  # fmt: skip
             resets = [m for m in fake.received if isinstance(m, d.Reset)]
@@ -333,9 +333,9 @@ class CliTest(unittest.TestCase):
             status, lines, _ = run_cli("--host", "127.0.0.1", "--port", port, "--json", "estop")
             self.assertEqual(status, 0)
             # estop returns on the first confirmation; the rest may still be in flight.
-            self.assertTrue(wait_until(lambda: fake.latch_id == d.ESTOP_BURST))
+            self.assertTrue(wait_until(lambda: fake.lockout_id == d.ESTOP_BURST))
             estops = [m for m in fake.received if isinstance(m, d.Estop)]
-            self.assertEqual(len(estops), d.ESTOP_BURST)  # every ESTOP is a new latch event
+            self.assertEqual(len(estops), d.ESTOP_BURST)  # every ESTOP is a new lockout event
             event = [r for r in lines if r["type"] == "estop"][-1]
             self.assertTrue(event["ok"])
             self.assertIn("ESTOP", lines[-1]["last_flags"])
@@ -343,7 +343,7 @@ class CliTest(unittest.TestCase):
             status, _, _ = run_cli("--host", "127.0.0.1", "--port", port, "reset")
             self.assertEqual(status, 0)
             self.assertEqual(fake.reasons, 0)
-            self.assertEqual([m for m in fake.received if isinstance(m, d.Reset)][-1].latch_id, 3)
+            self.assertEqual([m for m in fake.received if isinstance(m, d.Reset)][-1].lockout_id, 3)
 
     def test_estop_without_controller_fails(self):
         with FakeController() as fake:
@@ -351,18 +351,18 @@ class CliTest(unittest.TestCase):
         status, _, _ = run_cli("--host", "127.0.0.1", "--port", str(port), "estop")
         self.assertEqual(status, 1)
 
-    def test_drive_on_a_latched_controller(self):
+    def test_drive_on_a_locked_out_controller(self):
         # Without --reset the DRIVEs are ignored and drivectl says why.
-        with FakeController(latched=True) as fake:
+        with FakeController(locked_out=True) as fake:
             port = str(fake.port)
             status, lines, text = run_cli("--host", "127.0.0.1", "--port", port, "--quiet",
                                           "drive", "300", "0", "--rate", "50",
                                           "--duration", "0.06")  # fmt: skip
             self.assertEqual(status, 0)
-            self.assertIn("latched", text)
+            self.assertIn("locked out", text)
             self.assertTrue(fake.reasons)
 
-            # With --reset it clears the latch first, then drives.
+            # With --reset it clears the lockout first, then drives.
             status, lines, _ = run_cli("--host", "127.0.0.1", "--port", port, "--json",
                                        "drive", "300", "0", "--rate", "50",
                                        "--duration", "0.06", "--reset")  # fmt: skip

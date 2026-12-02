@@ -7,7 +7,7 @@
 namespace drive::protocol {
 
 struct Reset {
-    std::uint16_t latch_id = 0; // must match the controller's current latch_id
+    std::uint16_t lockout_id = 0; // must match the controller's current lockout_id
 };
 
 } // namespace drive::protocol

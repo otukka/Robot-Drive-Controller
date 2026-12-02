@@ -10,8 +10,8 @@ controller for the Omega2S that:
   encoders) and the steering servo (Omega2S hardware PWM)
 - reports encoder feedback and status back to the PC
 - fails safe: on startup, on exit, on timeout and on network loss, and
-  latches anything abnormal (e-stop, timeout while driving, faults, every
-  start) until an explicit RESET
+  locks out on anything abnormal (e-stop, timeout while driving, faults,
+  every start) until an explicit RESET
 
 The ROS 2 bridge node lives in a **separate repo**. This repo owns the protocol
 spec, a small Python reference client and a PS5 controller teleop tool, so we
@@ -166,13 +166,14 @@ the board and running it (hello-world, no actuation).*
   controller listens on a configurable port (default 5005), little-endian.
   Header: magic `"RD"`, version, msg type, u16 seq.
   - PC → controller: `DRIVE` (speed mm/s int16, steering angle mrad int16),
-    `STOP`, `PING`, `ESTOP`, `RESET` (u16 latch id).
+    `STOP`, `PING`, `ESTOP`, `RESET` (u16 lockout id).
   - Controller → PC: `FEEDBACK` (u32 timestamp ms, int32 encoder totals L/R,
-    int16 wheel speeds, u16 supply mV, u16 status flags, u16 latch id, last
-    seq received), `PONG` (with status and latch id).
-  - Latching (user decision, 2026-11-29): ESTOP, a timeout while driving,
-    motor driver and servo faults, low supply and every start latch the
-    safe state. Only a RESET carrying the current latch id clears it. Any
+    int16 wheel speeds, u16 supply mV, u16 status flags, u16 lockout id, last
+    seq received), `PONG` (with status and lockout id).
+  - Lockout (user decision, 2026-11-29; called "latching" until
+    2026-12-02): ESTOP, a timeout while driving, motor driver and servo
+    faults, low supply and every start lock the controller out in the safe
+    state. Only a RESET carrying the current lockout id clears it. Any
     allowed sender may ESTOP or RESET, even during another sender's
     session.
   - Rules: the PC sends at ≥10 Hz. Packets with a wrong length, magic or
@@ -245,13 +246,14 @@ in Step 8.*
 
 - `safety/command_watchdog`: a deadline from the last valid command, armed
   only while driving. It expires into the safe state (motors stopped,
-  steering centred) and latches `TIMEOUT`.
-- `safety/latch`: the latch reasons and `latch_id` from docs/protocol.md
-  ("Latching and reset"). Startup latches `STARTUP`. ESTOP, timeout, I²C and
-  PWM faults and low supply latch their reason. RESET with the current
-  `latch_id` clears the reasons whose cause has gone (re-initialising the
+  steering centred) and locks out with `TIMEOUT`.
+- `safety/lockout`: the lockout reasons and `lockout_id` from
+  docs/protocol.md ("Lockout and reset"). Startup locks out with `STARTUP`.
+  ESTOP, timeout, I²C and PWM faults and low supply lock out with their
+  reason. RESET with the current
+  `lockout_id` clears the reasons whose cause has gone (re-initialising the
   driver and re-centring the servo as needed). DRIVE has no effect while
-  latched, and after a RESET the robot drives only on the next DRIVE.
+  locked out, and after a RESET the robot drives only on the next DRIVE.
 - `app/controller`: the `poll()` loop described above. Order of events:
   - On start: load config, open hardware, **safe state first**, then
     initialise the driver.
@@ -263,13 +265,13 @@ in Step 8.*
     Use RAII where it helps, but make the exit path explicit.
 - CLI: `--config`, `--version`, `--verbose`.
 - Unit tests that drive the whole controller with FakeClock, FakeI2cBus,
-  FakePwm and a fake socket or injected packets: startup latched
-  (`STARTUP`), timeout expiry at the exact tick and its latch, no timeout
+  FakePwm and a fake socket or injected packets: startup locked out
+  (`STARTUP`), timeout expiry at the exact tick and its lockout, no timeout
   while stopped, STOP, ESTOP from a non-peer during a session, RESET with the
-  current, a stale and a wrong `latch_id`, RESET while a fault persists,
-  DRIVE ignored while latched, a signal leading to safe state, a
-  malformed-packet flood leaving outputs unchanged, I²C errors latching the
-  safe state.
+  current, a stale and a wrong `lockout_id`, RESET while a fault persists,
+  DRIVE ignored while locked out, a signal leading to safe state, a
+  malformed-packet flood leaving outputs unchanged, I²C errors locking out
+  in the safe state.
 - Also include a host end-to-end test: run the host binary with the fake HAL
   (a build option `-DDRIVE_FAKE_HAL=ON`) and drive it over real UDP with
   drivectl.py. That tests the network path without any hardware.
@@ -310,7 +312,7 @@ Steps 2–6. Hardware: passive captures and read-only I²C only.*
 `--actuation-ok`.*
 
 Each test deploys the build, starts the controller, clears the startup
-latch with `drivectl reset` where it needs to drive, sends stimulus with
+lockout with `drivectl reset` where it needs to drive, sends stimulus with
 drivectl and checks the capture:
 
 - Startup: the first motor write is zero speed; the servo PWM reads 50 Hz
@@ -342,7 +344,7 @@ drivectl and checks the capture:
 - Crash path: after SIGKILL, the sysfs PWM keeps running and the motor board
   probably keeps its last speed (from Step 0). Measure this with a HIL test.
   Mitigations:
-  - procd respawn → the startup safe state, latched with `STARTUP` so a
+  - procd respawn → the startup safe state, locked out with `STARTUP` so a
     client's stale DRIVE stream can't move the robot; measure the latency.
   - A small `ExecStop`/procd stop hook that writes the safe state
     independently.
@@ -394,11 +396,11 @@ With ROS, teleop goes through the `joy` node and the bridge in the other repo.
     L1 to drive slow (default 25 % of `--max-speed`, set with
     `--slow-speed`). Hold R1 to drive fast (up to `--max-speed`). If both
     are held, slow wins. If neither is held, every command is STOP.
-  - Circle = e-stop: sends ESTOP (the controller latches) and keeps sending
-    STOP. Options sends RESET with the `latch_id` from the latest FEEDBACK
+  - Circle = e-stop: sends ESTOP (the controller locks out) and keeps sending
+    STOP. Options sends RESET with the `lockout_id` from the latest FEEDBACK
     or PONG, but only while the left stick is centred and L1 and R1 are
     released. Teleop sends STOP, never DRIVE, while the controller reports a
-    latch.
+    lockout.
   - Deadzone on both sticks; optional expo on speed and steering.
   - Output in protocol units: speed in mm/s, steering angle in mrad, clamped
     to `--max-speed` and `--max-steer`. The defaults are low.
@@ -416,7 +418,7 @@ With ROS, teleop goes through the `joy` node and the bridge in the other repo.
   - Ctrl-C, SIGTERM and any exception: send STOP before exiting.
 - Status line in the terminal: armed or e-stop, slow or fast, commanded
   speed and steering, and from FEEDBACK the wheel speeds, encoder totals and
-  status flags (the latch reasons, such as `ESTOP`, `TIMEOUT`, `STARTUP`).
+  status flags (the lockout reasons, such as `ESTOP`, `TIMEOUT`, `STARTUP`).
   Also the link state: RTT from PING/PONG and feedback packets lost.
 - Structure for testing: keep the input-to-command mapping a pure function
   (input state + config → DRIVE or STOP) and keep evdev parsing apart from
@@ -424,7 +426,7 @@ With ROS, teleop goes through the `joy` node and the bridge in the other repo.
 - Unit tests (stdlib `unittest`, added to CTest, no gamepad needed): L1 and
   R1 released → STOP; L1 → slow range, R1 → fast range, both → slow;
   deadzones; full forward and reverse; full lock left and right; Circle →
-  ESTOP; Options → RESET only with the stick centred; STOP while latched;
+  ESTOP; Options → RESET only with the stick centred; STOP while locked out;
   arming with the stick pushed; gamepad loss → STOP; evdev event parsing
   from recorded bytes.
 - End to end without hardware (after Step 6): a `--replay <file>` input

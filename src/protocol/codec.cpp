@@ -114,7 +114,7 @@ std::size_t encode(const Message &msg, std::uint8_t *out, std::size_t out_size) 
     case MsgType::Estop:
         break;
     case MsgType::Reset:
-        put_u16(p + 0, msg.reset.latch_id);
+        put_u16(p + 0, msg.reset.lockout_id);
         break;
     case MsgType::Feedback: {
         const Feedback &f = msg.feedback;
@@ -125,7 +125,7 @@ std::size_t encode(const Message &msg, std::uint8_t *out, std::size_t out_size) 
         put_i16(p + 14, f.speed_right_mm_s);
         put_u16(p + 16, f.supply_mv);
         put_u16(p + 18, f.status.bits());
-        put_u16(p + 20, f.latch_id);
+        put_u16(p + 20, f.lockout_id);
         put_u16(p + 22, f.last_rx_seq);
         break;
     }
@@ -133,7 +133,7 @@ std::size_t encode(const Message &msg, std::uint8_t *out, std::size_t out_size) 
         put_u16(p + 0, msg.pong.ping_seq);
         put_u32(p + 2, msg.pong.timestamp_ms);
         put_u16(p + 6, msg.pong.status.bits());
-        put_u16(p + 8, msg.pong.latch_id);
+        put_u16(p + 8, msg.pong.lockout_id);
         break;
     }
     return size;
@@ -171,7 +171,7 @@ DecodeStatus decode(const std::uint8_t *data, std::size_t size, Message &out) {
     case MsgType::Estop:
         break;
     case MsgType::Reset:
-        msg.reset.latch_id = get_u16(p + 0);
+        msg.reset.lockout_id = get_u16(p + 0);
         break;
     case MsgType::Feedback: {
         Feedback &f = msg.feedback;
@@ -182,7 +182,7 @@ DecodeStatus decode(const std::uint8_t *data, std::size_t size, Message &out) {
         f.speed_right_mm_s = get_i16(p + 14);
         f.supply_mv = get_u16(p + 16);
         f.status = StatusFlags(get_u16(p + 18));
-        f.latch_id = get_u16(p + 20);
+        f.lockout_id = get_u16(p + 20);
         f.last_rx_seq = get_u16(p + 22);
         break;
     }
@@ -190,7 +190,7 @@ DecodeStatus decode(const std::uint8_t *data, std::size_t size, Message &out) {
         msg.pong.ping_seq = get_u16(p + 0);
         msg.pong.timestamp_ms = get_u32(p + 2);
         msg.pong.status = StatusFlags(get_u16(p + 6));
-        msg.pong.latch_id = get_u16(p + 8);
+        msg.pong.lockout_id = get_u16(p + 8);
         break;
     }
 
@@ -228,11 +228,11 @@ Message make_estop(std::uint16_t seq) {
     return msg;
 }
 
-Message make_reset(std::uint16_t seq, std::uint16_t latch_id) {
+Message make_reset(std::uint16_t seq, std::uint16_t lockout_id) {
     Message msg;
     msg.type = MsgType::Reset;
     msg.seq = seq;
-    msg.reset.latch_id = latch_id;
+    msg.reset.lockout_id = lockout_id;
     return msg;
 }
 

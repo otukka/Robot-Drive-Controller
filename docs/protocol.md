@@ -46,7 +46,7 @@ Every message starts with a 6-byte header.
 | `0x02` | `STOP`     | PC → controller  | 6  | None |
 | `0x03` | `PING`     | PC → controller  | 6  | None |
 | `0x04` | `ESTOP`    | PC → controller  | 6  | None |
-| `0x05` | `RESET`    | PC → controller  | 8  | Latch to clear |
+| `0x05` | `RESET`    | PC → controller  | 8  | Lockout to clear |
 | `0x81` | `FEEDBACK` | controller → PC  | 30 | Encoders, wheel speeds, status |
 | `0x82` | `PONG`     | controller → PC  | 16 | Answer to a `PING`, with status |
 
@@ -77,36 +77,37 @@ immediate reply to its sender.
 - The controller clamps both values to its configured limits (maximum speed,
   maximum steering angle) and applies its acceleration limit. When a value is
   clamped to a limit, FEEDBACK has the `LIMITED` flag set.
-- While the controller is [latched](#latching-and-reset), DRIVE is accepted
+- While the controller is [locked out](#lockout-and-reset), DRIVE is accepted
   (it keeps the session alive) but has no effect: the outputs stay in the
   safe state.
 
 ### STOP
 
 No payload. Puts the controller in the safe state: motors stopped, steering
-centred. It stays there until the next DRIVE. STOP doesn't latch.
+centred. It stays there until the next DRIVE. STOP doesn't lockout.
 
 ### PING
 
 No payload. The controller answers with a PONG to the sender, carrying the
-PING's `seq` and the current status and `latch_id`. PING has no other effect:
+PING's `seq` and the current status and `lockout_id`. PING has no other effect:
 it doesn't start or extend a session.
 
 ### ESTOP
 
-No payload. Latches the safe state with the `ESTOP` reason, from any allowed
-sender, even while another client owns the session. The controller answers
-with a FEEDBACK to the sender. See [Latching and reset](#latching-and-reset).
+No payload. Locks the controller out in the safe state with the `ESTOP`
+reason, from any allowed sender, even while another client owns the
+session. The controller answers
+with a FEEDBACK to the sender. See [Lockout and reset](#lockout-and-reset).
 
 ### RESET
 
 | Offset | Size | Field      | Type | Meaning |
 |--------|------|------------|------|---------|
-| 6      | 2    | `latch_id` | u16  | The `latch_id` from the latest FEEDBACK or PONG |
+| 6      | 2    | `lockout_id` | u16  | The `lockout_id` from the latest FEEDBACK or PONG |
 
-Asks the controller to clear its latch, from any allowed sender. The
+Asks the controller to clear its lockout, from any allowed sender. The
 controller answers with a FEEDBACK to the sender that shows the result. See
-[Latching and reset](#latching-and-reset).
+[Lockout and reset](#lockout-and-reset).
 
 ## Controller → PC
 
@@ -121,7 +122,7 @@ controller answers with a FEEDBACK to the sender that shows the result. See
 | 20     | 2    | `speed_right_mm_s` | int16 | mm/s   | Right rear wheel, measured |
 | 22     | 2    | `supply_mv`        | u16   | mV     | Motor driver supply reading |
 | 24     | 2    | `status`           | u16   | flags  | [Status flags](#status-flags) |
-| 26     | 2    | `latch_id`         | u16   | –      | Current latch, see [Latch id](#latch-id) |
+| 26     | 2    | `lockout_id`       | u16   | –      | Current lockout, see [below](#lockout-id) |
 | 28     | 2    | `last_rx_seq`      | u16   | –      | Last DRIVE or STOP `seq` accepted |
 
 - `timestamp_ms` counts from an arbitrary start (the controller's monotonic
@@ -149,17 +150,17 @@ controller answers with a FEEDBACK to the sender that shows the result. See
 | 6      | 2    | `ping_seq`     | u16  | –     | `seq` of the PING this answers |
 | 8      | 4    | `timestamp_ms` | u32  | ms    | Controller clock, as in FEEDBACK |
 | 12     | 2    | `status`       | u16  | flags | As in FEEDBACK |
-| 14     | 2    | `latch_id`     | u16  | –     | As in FEEDBACK |
+| 14     | 2    | `lockout_id`     | u16  | –     | As in FEEDBACK |
 
 The PC gets the round-trip time by matching `ping_seq` to the time it sent
 that PING. `timestamp_ms` lets it relate the controller's clock to its own.
-`status` and `latch_id` let a client that doesn't get the FEEDBACK stream
-see whether the controller is latched, and send a RESET.
+`status` and `lockout_id` let a client that doesn't get the FEEDBACK stream
+see whether the controller is locked out, and send a RESET.
 
 ## Status flags
 
-The low byte holds the **latch reasons**. While any of them is set, the
-controller is latched. The high byte holds state flags.
+The low byte holds the **lockout reasons**. While any of them is set, the
+controller is locked out. The high byte holds state flags.
 
 | Bit | Mask     | Name                 | Kind   | Meaning |
 |-----|----------|----------------------|--------|---------|
@@ -173,7 +174,7 @@ controller is latched. The high byte holds state flags.
 | 9   | `0x0200` | `LIMITED`            | state  | The current command is clamped to a limit |
 | 6–7, 10–15 | – | reserved             | –      | Sent as 0. Receivers ignore them |
 
-- A latch reason stays set until a RESET clears it, even if its cause has
+- A lockout reason stays set until a RESET clears it, even if its cause has
   gone.
 - `MOTOR_DRIVER_ERROR` is set when a transfer still fails after the driver's
   retries.
@@ -181,32 +182,32 @@ controller is latched. The high byte holds state flags.
   after a crash.
 - `NO_MOTOR_POWER` can't fire on the V1.4 board, because `supply_mv` doesn't
   follow the motor rail (see above).
-- `SAFE_STATE` is set whatever the reason: while latched, after a STOP, and
+- `SAFE_STATE` is set whatever the reason: while locked out, after a STOP, and
   after a RESET until the next DRIVE.
 
-## Latching and reset
+## Lockout and reset
 
-Anything abnormal **latches** the controller in the safe state: an ESTOP, a
-command timeout while driving, a motor driver or servo fault, low supply
-voltage, and every start of the controller. While latched, the motors stay
-stopped and the steering centred, and DRIVE has no effect. Only a RESET
-unlatches.
+Anything abnormal **locks the controller out** in the safe state: an ESTOP,
+a command timeout while driving, a motor driver or servo fault, low supply
+voltage, and every start of the controller. While locked out, the motors
+stay stopped and the steering centred, and DRIVE has no effect. Only a RESET
+clears the lockout.
 
-### Latch id
+### Lockout id
 
-`latch_id` (in FEEDBACK and PONG) is a 16-bit counter. It goes up by 1, and
-wraps, on every **latching event**:
+`lockout_id` (in FEEDBACK and PONG) is a 16-bit counter. It goes up by 1, and
+wraps, on every **lockout event**:
 
-- the controller entering the latched state,
-- a latch reason being set while already latched,
+- the controller being locked out from a state without a lockout,
+- a lockout reason being set while already locked out,
 - every ESTOP, even one with `ESTOP` already set.
 
 It is 1 after startup, when `STARTUP` is the only reason.
 
 ### RESET
 
-A RESET clears the latch only if its `latch_id` equals the controller's
-current `latch_id`. Then the controller tries to clear each latch reason:
+A RESET clears the lockout only if its `lockout_id` equals the controller's
+current `lockout_id`. Then the controller tries to clear each lockout reason:
 
 | Reason | What RESET does |
 |--------|-----------------|
@@ -215,18 +216,18 @@ current `latch_id`. Then the controller tries to clear each latch reason:
 | `SERVO_ERROR` | Re-centres the steering servo; clears it if that works |
 | `NO_MOTOR_POWER` | Reads the supply voltage again; clears it if it is above the threshold |
 
-Reasons that can't be cleared stay set, and the controller stays latched
-with the same `latch_id`. A RESET with any other `latch_id`, or one that
-arrives while the controller isn't latched, changes nothing.
+Reasons that can't be cleared stay set, and the controller stays locked
+out with the same `lockout_id`. A RESET with any other `lockout_id`, or one
+that arrives while the controller isn't locked out, changes nothing.
 
 Every RESET gets a FEEDBACK reply to its sender, showing the result.
 
-After a successful RESET the controller is unlatched but still in the safe
-state. It drives on the next DRIVE accepted after the RESET.
+After a successful RESET the controller is no longer locked out, but still
+in the safe state. It drives on the next DRIVE accepted after the RESET.
 
-Because RESET must name the current `latch_id`:
+Because RESET must name the current `lockout_id`:
 
-- a delayed or duplicated RESET can't clear a newer latch, such as a second
+- a delayed or duplicated RESET can't clear a newer lockout, such as a second
   ESTOP pressed after the first was reset;
 - a client has to read the status (FEEDBACK or PONG) before it can reset, so
   it knows what it is clearing.
@@ -235,13 +236,14 @@ Because RESET must name the current `latch_id`:
 
 - RESET should come from a deliberate operator action (a button, a command
   typed by a person), not from a client retrying on its own.
-- While the controller is latched, send STOP instead of DRIVE. After a RESET,
+- While the controller is locked out, send STOP instead of DRIVE. After a RESET,
   go back to DRIVE only on fresh operator or planner input. Any allowed
-  client can RESET, so a client that keeps streaming DRIVE through a latch
+  client can RESET, so a client that keeps streaming DRIVE through a lockout
   would drive the moment someone else resets.
-- To reset: send PING, read `status` and `latch_id` from the PONG, send
-  RESET with that `latch_id`, and check the FEEDBACK reply. If the reply
-  shows a different `latch_id`, a new event latched in between: start over.
+- To reset: send PING, read `status` and `lockout_id` from the PONG, send
+  RESET with that `lockout_id`, and check the FEEDBACK reply. If the reply
+  shows a different `lockout_id`, a new lockout event came in between: start
+  over.
 
 ## Receive rules
 
@@ -297,14 +299,14 @@ reach the controller.
 
 ### Command timeout
 
-The controller runs a command watchdog while it is **driving**: not
-latched, and the last accepted session command was a DRIVE. Every accepted
+The controller runs a command watchdog while it is **driving**: not locked
+out, and the last accepted session command was a DRIVE. Every accepted
 DRIVE or STOP feeds it. When no command has been accepted for the **command
-timeout**, the controller goes to the safe state and latches with
+timeout**, the controller goes to the safe state and locks out with
 `TIMEOUT`.
 
 While the robot stands still (after a STOP, after a RESET, or while
-latched), nothing times out. So a link loss while driving needs a RESET
+locked out), nothing times out. So a link loss while driving needs a RESET
 before the robot drives again, but a link loss while stopped doesn't.
 
 The same timeout ends a session. The default is **300 ms**, and it is
@@ -352,7 +354,7 @@ ESTOP, `seq` 261:
 52 44 01 04 05 01
 ```
 
-RESET, `seq` 262, clearing `latch_id` 4:
+RESET, `seq` 262, clearing `lockout_id` 4:
 
 ```text
 52 44 01 05 06 01 04 00
@@ -360,7 +362,7 @@ RESET, `seq` 262, clearing `latch_id` 4:
 
 FEEDBACK, `seq` 7: `timestamp_ms` 123456, encoders 1000 left and −1000
 right, wheel speeds 498 and 502 mm/s, `supply_mv` 4222, status `LIMITED`,
-`latch_id` 3, `last_rx_seq` 258:
+`lockout_id` 3, `last_rx_seq` 258:
 
 ```text
 52 44 01 81 07 00 40 e2 01 00 e8 03 00 00 18 fc ff ff f2 01 f6 01 7e 10 00 02 03 00 02 01
@@ -377,12 +379,12 @@ f2 01               speed_left_mm_s      498
 f6 01               speed_right_mm_s     502
 7e 10               supply_mv           4222
 00 02               status            0x0200 (LIMITED)
-03 00               latch_id               3
+03 00               lockout_id               3
 02 01               last_rx_seq          258
 ```
 
 PONG, `seq` 8, answering a PING with `seq` 260, `timestamp_ms` 123500,
-latched by an ESTOP (status `ESTOP` + `SAFE_STATE` = `0x0110`), `latch_id`
+locked out by an ESTOP (status `ESTOP` + `SAFE_STATE` = `0x0110`), `lockout_id`
 4:
 
 ```text
