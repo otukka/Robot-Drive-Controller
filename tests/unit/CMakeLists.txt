@@ -22,6 +22,7 @@ add_executable(unit_tests
     test_hal_text.cpp
     test_protocol_codec.cpp
     test_protocol_session.cpp
+    test_safety.cpp
     test_version.cpp)
 target_link_libraries(unit_tests
     PRIVATE drive_core drive_fakes Catch2::Catch2WithMain drive_warnings)
