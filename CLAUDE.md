@@ -31,17 +31,20 @@ CMakeLists.txt, CMakePresets.json   build (presets: host, omega2s)
 cmake/        toolchain-omega2s.cmake (OpenWrt SDK cross toolchain)
 docker/       Dockerfile for the build container
 src/          drive_core library + drive-controller executable
-  app/        main.cpp, version
+  app/        Controller (logic), event loop, UDP socket, options, log, main.cpp;
+              hardware_linux.cpp; hardware_fake.cpp + sim_* (drive-controller-fake)
   config/     YAML config reader (rapidyaml), DriveConfig (all settings)
   control/    Ackermann kinematics, unit conversion, limits
   debug/      hal-probe: read-only I2C check tool, not shipped
   drivers/    MotorDriver (I2C), SteeringDriver (PWM)
   hal/        I2cBus, PwmChannel, Clock interfaces + Linux implementations
   protocol/   UDP wire format codec and session/seq rules (pure)
+  safety/     Lockout (reasons, lockout_id), CommandWatchdog (pure)
 tests/unit/   Catch2 unit tests (host only)
   fakes/      FakeI2cBus, FakePwm, FakeClock (record calls, inject errors),
-              FailOneRegister
+              RecordingSink, FailOneRegister
 tests/tools/  Python unittest for tools/ (run by CTest)
+tests/e2e/    drive-controller-fake driven by drivectl.py over UDP (run by CTest)
 tools/        drivectl.py: reference UDP client, stdlib only
 scripts/      docker-build, setup-sdk, deploy, board-packages,
               render-diagrams, check-line-length, format
@@ -50,8 +53,8 @@ external/     git submodules: rapidyaml (pinned tag). Third-party, not ours
 docs/         project documentation
 ```
 
-Later steps add `src/safety`, plus `tools/teleop.py`, `hil/` and the
-procd init script in `packaging/`. See
+Later steps add `tools/teleop.py`, `hil/` and the procd init script in
+`packaging/`. See
 [docs/implementation-plan.md](docs/implementation-plan.md).
 
 ## Commands
@@ -67,6 +70,8 @@ procd init script in `packaging/`. See
 # Format: scripts/format.sh [files]   (clang-format for C++, autopep8 for Python)
 # Lint:   TODO
 # I2C probe (read-only): /tmp/hal-probe supply|encoders|read REG N   (docs/hal.md)
+# Fake controller (host, no hardware): build/host/bin/drive-controller-fake --config F -v
+#   (docs/controller.md); drivectl against it on 127.0.0.1 needs no approval
 # Drive client: tools/drivectl.py [--host H] ping|drive|stop|estop|reset   (docs/drivectl.md)
 #   drive, stop and reset move the robot or clear its lockout when the controller runs: ask first
 # Diagrams: scripts/render-diagrams.sh   (Docker; PlantUML + C4)
@@ -136,7 +141,12 @@ procd init script in `packaging/`. See
 
 ## Testing
 
-- _TODO: how to test without hardware (mocks/simulation) and on the board_
+- Without hardware: `ctest --preset host` runs the Catch2 unit tests (the
+  HAL fakes in `tests/unit/fakes/`, injected packets, `FakeClock`), the
+  Python tests for `tools/`, and the end-to-end test in `tests/e2e/`
+  (`drive-controller-fake` on simulated hardware, driven over loopback UDP).
+  New controller behaviour gets a unit test in `test_app_controller.cpp`.
+- _TODO: on the board (HIL, Step 7)_
 
 ## Notes for Claude
 

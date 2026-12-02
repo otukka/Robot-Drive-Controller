@@ -92,9 +92,13 @@ ctest --preset host
 ```
 
 This builds in `build/host/` (Debug) and runs the unit tests: the Catch2
-tests, and the Python tests for `tools/` if CMake finds Python 3. They use
-fakes and loopback UDP, and need neither the board nor the Saleae. The
-binaries are in `build/host/bin/`.
+tests, and the Python tests for `tools/` if CMake finds Python 3. If it
+does, it also runs the end-to-end test, which drives
+`drive-controller-fake` (the controller on simulated hardware) with
+`drivectl.py` over loopback UDP. They need neither the board nor the
+Saleae. The binaries are in `build/host/bin/`; see
+[controller.md](controller.md#fake-hardware) for running the fake one by
+hand.
 
 ### Cross build for the board
 
@@ -138,15 +142,29 @@ container, so it uses your SSH key. Setting up key login is in
 
 ## Run
 
-The current binary only prints its version and exits. It opens no hardware.
+`--version` opens no hardware:
 
 ```sh
 ssh root@<board> drive-controller --version
 ```
 
-From Step 6 on, starting the controller centres the steering servo and
-initialises the motor driver. See [dev-bed.md](dev-bed.md) before running it
-on the robot.
+Starting the controller centres the steering servo, writes zero speed to
+the motor driver and initialises it. See [dev-bed.md](dev-bed.md) before
+running it on the robot. It reads `/etc/drive-controller.yaml` unless
+`--config` names another file, and refuses to start without one. Copy the
+shipped [default config][conf] there first and adjust it
+([configuration.md](configuration.md)):
+
+```sh
+scp -O packaging/drive-controller.yaml root@<board>:/etc/drive-controller.yaml
+ssh root@<board> drive-controller --verbose
+```
+
+It starts locked out (`STARTUP`): clear that with `tools/drivectl.py reset`
+before driving. Options, logging, exit status and what it does on each
+tick: [controller.md](controller.md).
+
+[conf]: ../packaging/drive-controller.yaml
 
 ## Format and line length
 

@@ -25,6 +25,8 @@ steering servo, and sends wheel encoder feedback and status back to the PC.
 - [Dev bed](docs/dev-bed.md): SSH, Saleae setup and channel map, hardware
   safety rule
 - [Getting started](docs/getting-started.md): build, deploy, run
+- [Controller](docs/controller.md): how the program runs: start-up, the
+  control tick, faults and the lockout, exit, the fake-hardware build
 - [Board setup](docs/board-setup.md): packages the controller needs on the
   Omega2S, and what is installed
 - [Configuration](docs/configuration.md): the config file, its format and

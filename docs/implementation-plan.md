@@ -66,10 +66,11 @@ src/
   hal/        I2cBus, PwmChannel and Clock interfaces, Linux implementations
   drivers/    motor_driver, steering_driver
   control/    ackermann (cmd → wheel speeds and servo angle)
-  safety/     command_watchdog
+  safety/     command_watchdog, lockout
   config/     YAML config reader (rapidyaml)
   app/        controller (event loop), main.cpp
 tests/unit/   Catch2 tests; tests/unit/fakes/ (FakeI2cBus, FakePwm, FakeClock)
+tests/e2e/    fake-HAL controller driven by drivectl.py over UDP
 tools/        drivectl.py: reference UDP client, stdlib only
               teleop.py: PS5 controller teleop, stdlib only
               drive_protocol.py: codec shared by both

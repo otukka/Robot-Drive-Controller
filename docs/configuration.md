@@ -71,8 +71,9 @@ with the file name, line and setting:
 
 If anything is wrong, none of the file is applied: the settings stay as
 they were. A missing file is reported as such (`ENOENT`), separately from
-bad content. Whether the controller then starts on its defaults or refuses
-to start is decided by the controller app (implementation plan, Step 6).
+bad content. In both cases the controller refuses to start and exits with
+status 2, without touching the hardware; it doesn't fall back to the
+defaults ([controller.md](controller.md#start-up)).
 
 ## Network
 

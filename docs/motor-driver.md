@@ -137,8 +137,8 @@ cycle. Until it is measured, assume:
 - If the Omega2S controller crashes, hangs or loses the I²C bus while the motors
   are turning, **the motors keep turning**.
 
-The controller's command watchdog (implementation plan, Step 6) can only stop
-the motors while the controller is alive. Step 9 measures the crash case on
+The controller's command watchdog ([controller.md](controller.md)) can only
+stop the motors while the controller is alive. Step 9 measures the crash case on
 the HIL bed (the test turns the motors) and covers the mitigations.
 
 ## Supply voltage

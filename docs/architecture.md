@@ -4,8 +4,9 @@
 
 ![Containers](diagrams/container.svg)
 
-The planned internals of the controller are in the
-[component diagram](diagrams/component.svg). Diagram sources and how to render
+The internals of the controller are in the
+[component diagram](diagrams/component.svg), and how it runs is in
+[controller.md](controller.md). Diagram sources and how to render
 them: [diagrams.md](diagrams.md).
 
 The Omega2S doesn't run a full ROS 2 stack. With a MIPS CPU and 128 MB of RAM it
@@ -26,7 +27,8 @@ reference command-line client.
 ## Messages
 
 **PC → controller:** `DRIVE` (speed in mm/s and steering angle in mrad, e.g.
-from `cmd_vel` or `ackermann_msgs/AckermannDrive`), `STOP` and `PING`.
+from `cmd_vel` or `ackermann_msgs/AckermannDrive`), `STOP`, `PING`, `ESTOP`
+and `RESET`.
 
 **Controller → PC:** `FEEDBACK` (encoder totals, measured wheel speeds,
 supply reading, status flags) and `PONG`. The PC computes odometry from the
@@ -36,4 +38,7 @@ encoder totals.
 
 The controller stops the motors and centres the steering when commands stop
 arriving within a timeout (default 300 ms). This also covers a dropped Wi-Fi
-link. See [protocol.md](protocol.md#command-timeout).
+link. See [protocol.md](protocol.md#command-timeout). A timeout, an ESTOP, a
+hardware fault and every start lock the controller out in this safe state
+until a client sends
+a RESET ([protocol.md](protocol.md#lockout-and-reset)).
