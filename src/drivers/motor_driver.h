@@ -9,57 +9,16 @@
 // the motors in the safe state with stop() and latches faults. The board
 // keeps the last speed it was given until a new write or a power loss.
 
+#include "drivers/encoder_totals.h"
+#include "drivers/i2c_error_counts.h"
+#include "drivers/motor_driver_config.h"
+#include "drivers/wheel_speeds.h"
 #include "hal/i2c_bus.h"
 #include "hal/status.h"
 
 #include <cstdint>
 
 namespace drive::drivers {
-
-struct MotorDriverConfig {
-    std::uint8_t address = 0x34;
-    std::uint8_t motor_type = 3;       // register 0x14; 3 = JGB37-520
-    std::uint8_t encoder_polarity = 0; // register 0x15, 0 or 1
-    // Motor channel of each wheel, 0..3 for M1..M4. The two must differ.
-    // The robot is wired with the left rear wheel on M1 and the right rear
-    // wheel on M3 (docs/wiring.md).
-    std::uint8_t left_channel = 0;
-    std::uint8_t right_channel = 2;
-    // A reversed wheel gets its speed negated on the way out and its encoder
-    // total negated on the way in, so both read positive when it rolls
-    // forward. Hiwonder's Ackermann example drives forward with M1 negative
-    // and M3 positive.
-    bool left_reversed = true;
-    bool right_reversed = false;
-    // Largest speed magnitude written, in pulses per 10 ms (1..127).
-    std::uint8_t max_speed = 50;
-    // Supply readings below this many mV set supply_low(). 0 turns the check
-    // off. The V1.4 board's supply register doesn't follow the motor rail.
-    std::uint16_t min_supply_mv = 0;
-    // Extra attempts after a failed transfer (0..10).
-    std::uint8_t retries = 2;
-    // Pause after each init() write, in µs. Hiwonder's example waits 5 ms
-    // between the motor type and polarity writes.
-    std::uint32_t init_gap_us = 5000;
-};
-
-// Wheel values, after the channel mapping and polarity: positive is forward.
-struct WheelSpeeds {
-    std::int16_t left = 0; // pulses per 10 ms
-    std::int16_t right = 0;
-};
-
-struct EncoderTotals {
-    std::int32_t left = 0; // pulses, wrapping as int32
-    std::int32_t right = 0;
-};
-
-// I²C error counts since construction.
-struct I2cErrorCounts {
-    std::uint32_t failed_attempts = 0;   // every failed transfer, retried or not
-    std::uint32_t failed_operations = 0; // calls that still failed after the retries
-    hal::Status last_error;              // of the last failed attempt
-};
 
 // Pauses for a number of microseconds. Unit tests pass one that only records.
 using SleepUsFn = void (*)(std::uint32_t us);

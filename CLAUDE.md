@@ -39,7 +39,8 @@ src/          drive_core library + drive-controller executable
   hal/        I2cBus, PwmChannel, Clock interfaces + Linux implementations
   protocol/   UDP wire format codec and session/seq rules (pure)
 tests/unit/   Catch2 unit tests (host only)
-  fakes/      FakeI2cBus, FakePwm, FakeClock (record calls, inject errors)
+  fakes/      FakeI2cBus, FakePwm, FakeClock (record calls, inject errors),
+              FailOneRegister
 tests/tools/  Python unittest for tools/ (run by CTest)
 tools/        drivectl.py: reference UDP client, stdlib only
 scripts/      docker-build, setup-sdk, deploy, board-packages,
@@ -112,6 +113,15 @@ procd init script in `packaging/`. See
     calls with a trailing `\`.
   - Run `scripts/check-line-length.sh` on changed files before finishing a
     task.
+- One class or struct per file: each header defines one type (class,
+  struct or interface) and is named after it in snake_case
+  (`MotorDriverConfig` in `motor_driver_config.h`), and its `.cpp`
+  implements only that type. Enums, constants and free functions that go
+  with the type may sit next to it. Nested types (`YamlErrorScope::Failure`,
+  a pimpl `Impl`) are part of their class. This holds in `src/` and
+  `tests/`: a test file defines at most its own fixture (`Rig`), and test
+  doubles go into `tests/unit/fakes/`, one per file. A header that groups
+  others (`protocol/codec.h`) may include them for its users.
 - CMake: every source folder has its own `CMakeLists.txt`, added from its
   parent with `add_subdirectory()`. A folder under `src/` adds its sources
   to `drive_core` with `target_sources()` and defines its own executables.

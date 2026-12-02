@@ -4,6 +4,7 @@
 
 #include "drivers/hiwonder_registers.h"
 #include "drivers/motor_driver.h"
+#include "fakes/fail_one_register.h"
 #include "fakes/fake_i2c_bus.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -402,36 +403,10 @@ TEST_CASE("MotorDriver: no device at the address gives ENXIO") {
     CHECK(rig.driver.set_wheel_speeds(10, 10).error() == ENODEV);
 }
 
-namespace {
-
-// Passes everything to a FakeI2cBus, except that writes to one register fail.
-class FailOneRegister final : public drive::hal::I2cBus {
-  public:
-    FailOneRegister(FakeI2cBus &inner, std::uint8_t reg) : inner_(inner), reg_(reg) {
-    }
-    drive::hal::Status write_register(std::uint8_t address, std::uint8_t reg,
-                                      const std::uint8_t *data, std::size_t size) override {
-        if (reg == reg_) {
-            return drive::hal::Status::from_errno(EIO);
-        }
-        return inner_.write_register(address, reg, data, size);
-    }
-    drive::hal::Status read_register(std::uint8_t address, std::uint8_t reg, std::uint8_t *out,
-                                     std::size_t size) override {
-        return inner_.read_register(address, reg, out, size);
-    }
-
-  private:
-    FakeI2cBus &inner_;
-    std::uint8_t reg_;
-};
-
-} // namespace
-
 TEST_CASE("MotorDriver: a failed init write leaves it uninitialised") {
     FakeI2cBus fake;
     fake.add_device(kAddr);
-    FailOneRegister bus(fake, hiwonder::kRegMotorType);
+    drive::fakes::FailOneRegister bus(fake, hiwonder::kRegMotorType);
     MotorDriver driver(bus, MotorDriverConfig{}, record_sleep);
 
     CHECK(driver.init().error() == EIO);

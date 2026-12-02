@@ -12,6 +12,7 @@
 #include <cstring>
 #include <string>
 #include <unistd.h>
+#include <utility>
 
 using drive::config::ConfigFile;
 using drive::config::ErrorList;
@@ -168,11 +169,8 @@ TEST_CASE("An empty or comment-only file has no settings", "[config]") {
 }
 
 TEST_CASE("A file that isn't a map of sections is rejected", "[config]") {
-    struct Case {
-        const char *text;
-        const char *error;
-    };
-    const Case cases[] = {
+    // YAML text and the error it gives.
+    const std::pair<const char *, const char *> cases[] = {
         {"just text\n", "config:1: expected sections, like 'network:', at the top level"},
         {"- 1\n- 2\n", "config:1: expected sections, like 'network:', at the top level"},
         {"a: 5\n", "config:1: a: expected settings under it, like '  port: 5005'"},
@@ -181,13 +179,13 @@ TEST_CASE("A file that isn't a map of sections is rejected", "[config]") {
         {"a:\n  x: 1\n  x: 2\n", "config:3: a.x is set again (first on line 2)"},
         {"a: {x: 1}\n---\nb: {y: 2}\n", "only one YAML document is allowed"},
     };
-    for (const Case &c : cases) {
+    for (const auto &[text, error] : cases) {
         ErrorList errors;
         ConfigFile file(errors);
-        INFO(c.text);
-        CHECK(parse(file, c.text).error() == EINVAL);
+        INFO(text);
+        CHECK(parse(file, text).error() == EINVAL);
         INFO(all_errors(errors));
-        CHECK(first_error(errors).find(c.error) != std::string::npos);
+        CHECK(first_error(errors).find(error) != std::string::npos);
     }
 }
 

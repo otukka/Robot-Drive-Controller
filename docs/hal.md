@@ -8,7 +8,7 @@ board and a fake for host unit tests.
 |-----------|--------|----------------------|----------------------------|
 | `I2cBus` | `hal/i2c_bus.h` | `LinuxI2cBus` (`/dev/i2c-N`) | `FakeI2cBus` |
 | `PwmChannel` | `hal/pwm_channel.h` | `SysfsPwm` (`/sys/class/pwm`) | `FakePwm` |
-| `Clock` | `hal/clock.h` | `MonotonicClock` | `FakeClock` |
+| `Clock` | `hal/clock.h` | `MonotonicClock` (`hal/monotonic_clock.h`) | `FakeClock` |
 
 ## Errors
 

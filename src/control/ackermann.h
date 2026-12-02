@@ -17,34 +17,13 @@
 // Floats are used here (the MT7688 has no FPU, but the control rate is low);
 // the outputs are integers.
 
+#include "control/ackermann_config.h"
+#include "control/ackermann_output.h"
+#include "control/rear_wheel_speeds.h"
+
 #include <cstdint>
 
 namespace drive::control {
-
-struct AckermannConfig {
-    // Geometry, in mm. Wheelbase: front axle to rear axle. Track: rear wheel
-    // centre to rear wheel centre.
-    float wheelbase_mm = 170.0f;
-    float track_mm = 170.0f;
-    float wheel_diameter_mm = 65.0f;
-    // Encoder pulses per motor-shaft revolution, as the motor driver counts
-    // them, and the gearbox reduction (motor turns per wheel turn).
-    float encoder_ppr = 44.0f;
-    float gear_ratio = 30.0f;
-    // Vehicle speed limit, mm/s (1..32767). Commands are clamped to it.
-    std::int32_t max_speed_mm_s = 500;
-    // How fast the vehicle speed may grow in magnitude, mm/s per second.
-    // Slowing down isn't limited. 0 turns the limit off.
-    std::int32_t max_accel_mm_s2 = 1000;
-    // Steering limits, mrad, both positive (1..1500). Set from the servo's
-    // lock angles, so the kinematics use the angle the servo really steers.
-    std::int32_t max_steer_left_mrad = 628;
-    std::int32_t max_steer_right_mrad = 628;
-    // Largest wheel speed, pulses per 10 ms (1..127). Set from the motor
-    // driver's limit. If a wheel would go faster, both wheels are scaled down
-    // together, which keeps the turn radius.
-    std::int32_t max_wheel_pulses = 50;
-};
 
 // nullptr if config is usable, otherwise what is wrong with it.
 const char *check_config(const AckermannConfig &config);
@@ -61,36 +40,8 @@ float mm_s_to_pulses_10ms(const AckermannConfig &config, float speed_mm_s);
 std::int16_t pulses_to_mm_s(const AckermannConfig &config, std::int32_t delta_pulses,
                             std::uint32_t dt_ms);
 
-// Rear wheel speeds (mm/s) for a vehicle speed and steering angle, from the
-// formula above. No clamping.
-struct RearWheelSpeeds {
-    float left = 0.0f;
-    float right = 0.0f;
-};
 RearWheelSpeeds rear_wheel_speeds(const AckermannConfig &config, float speed_mm_s,
                                   float steering_rad);
-
-// One control tick's result.
-struct AckermannOutput {
-    // Steering angle for SteeringDriver::set_angle_mrad(), clamped to the
-    // steering limits. + left.
-    std::int16_t steering_mrad = 0;
-    // Vehicle speed after the speed limit and the acceleration limit, mm/s,
-    // rounded. Before any wheel scaling.
-    std::int16_t speed_mm_s = 0;
-    // Wheel speeds for MotorDriver::set_wheel_speeds(), pulses per 10 ms,
-    // positive forward, within ±max_wheel_pulses.
-    std::int16_t left_pulses = 0;
-    std::int16_t right_pulses = 0;
-    // What was limited. The acceleration limit isn't counted.
-    bool speed_clamped = false;    // command beyond max_speed_mm_s
-    bool steering_clamped = false; // command beyond a steering limit
-    bool wheels_scaled = false;    // a wheel would have exceeded max_wheel_pulses
-    // The protocol's LIMITED flag: the command was clamped to a limit.
-    bool limited() const {
-        return speed_clamped || steering_clamped || wheels_scaled;
-    }
-};
 
 // Turns commands into wheel speeds and a steering angle, one control tick at
 // a time. It keeps the vehicle speed for the acceleration limit.

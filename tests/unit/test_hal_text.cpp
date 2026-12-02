@@ -1,6 +1,6 @@
 // HAL helpers: Status, number parsing and formatting, the monotonic clock.
 
-#include "hal/clock.h"
+#include "hal/monotonic_clock.h"
 #include "hal/status.h"
 #include "hal/text.h"
 

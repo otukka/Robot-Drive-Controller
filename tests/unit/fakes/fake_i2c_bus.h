@@ -7,6 +7,7 @@
 
 #include "error_injector.h"
 #include "hal/i2c_bus.h"
+#include "i2c_transaction.h"
 
 #include <array>
 #include <cstdint>
@@ -14,16 +15,6 @@
 #include <vector>
 
 namespace drive::fakes {
-
-struct I2cTransaction {
-    enum class Kind { Write, Read };
-
-    Kind kind = Kind::Write;
-    std::uint8_t address = 0;
-    std::uint8_t reg = 0;
-    std::vector<std::uint8_t> data; // bytes written, or bytes returned by a read
-    int error = 0;                  // errno of the result, 0 on success
-};
 
 class FakeI2cBus final : public hal::I2cBus {
   public:

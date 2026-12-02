@@ -7,6 +7,7 @@
 // each one to its default.
 
 #include "config/config_file.h"
+#include "config/network_config.h"
 #include "control/ackermann.h"
 #include "drivers/motor_driver.h"
 #include "drivers/steering_driver.h"
@@ -18,19 +19,6 @@
 namespace drive::config {
 
 constexpr const char *kDefaultConfigPath = "/etc/drive-controller.yaml";
-
-struct NetworkConfig {
-    static constexpr std::size_t kMaxAllowlist = 8;
-
-    std::uint16_t port = 5005;
-    // Allowed sender addresses (IPv4, host byte order). Empty: any sender.
-    std::uint32_t allowlist[kMaxAllowlist] = {};
-    std::size_t allowlist_size = 0;
-    // Command watchdog and session timeout.
-    std::uint32_t command_timeout_ms = 300;
-    // FEEDBACK packets per second to the peer.
-    std::uint32_t feedback_hz = 20;
-};
 
 struct DriveConfig {
     NetworkConfig network;

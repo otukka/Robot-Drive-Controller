@@ -1,5 +1,7 @@
 #include "config/config_file.h"
 
+#include "config/yaml_error_scope.h"
+
 #include "hal/text.h"
 
 #include <ryml.hpp>
@@ -15,34 +17,6 @@
 #include <vector>
 
 namespace drive::config {
-
-// ---------------------------------------------------------------- ErrorList
-
-void ErrorList::set_source(const char *source) {
-    std::snprintf(source_, sizeof source_, "%s", source != nullptr ? source : "config");
-}
-
-void ErrorList::add(unsigned line, const char *format, ...) {
-    if (count_ < kMaxErrors) {
-        // The source is copied by hand: GCC's -Wrestrict can't tell that
-        // source_ and messages_ don't overlap when both go to snprintf.
-        char *out = messages_[count_];
-        std::size_t n = std::strlen(source_); // < kMaxSourceLength < kMaxLength
-        std::memcpy(out, source_, n);
-        const int prefix = line != 0 ? std::snprintf(out + n, kMaxLength - n, ":%u: ", line)
-                                     : std::snprintf(out + n, kMaxLength - n, ": ");
-        n += prefix > 0 ? static_cast<std::size_t>(prefix) : 0;
-        if (n < kMaxLength) {
-            va_list args;
-            va_start(args, format);
-            std::vsnprintf(out + n, kMaxLength - n, format, args);
-            va_end(args);
-        } else {
-            out[kMaxLength - 1] = '\0';
-        }
-    }
-    ++count_;
-}
 
 // ----------------------------------------------------------- number parsing
 
@@ -158,71 +132,8 @@ namespace {
 
 using ryml::id_type;
 
-// Thrown by the error callbacks below and caught in ConfigFile::parse().
-// rapidyaml requires its error callbacks not to return; an exception unwinds
-// its parser cleanly. Nothing else in the controller throws.
-struct YamlFailure {};
-
 // Room for any value a getter parses; longer values are shown cut.
 constexpr std::size_t kMaxValueLength = 63;
-
-unsigned human_line(std::size_t zero_based) {
-    return zero_based == ryml::npos ? 0 : static_cast<unsigned>(zero_based + 1);
-}
-
-// rapidyaml's message up to its first newline.
-int first_line_length(ryml::csubstr msg) {
-    std::size_t n = 0;
-    while (n < msg.len && msg.str[n] != '\n') {
-        ++n;
-    }
-    return static_cast<int>(n);
-}
-
-// The callbacks' user data is the ErrorList.
-[[noreturn]] void on_error_basic(ryml::csubstr msg, const ryml::ErrorDataBasic &, void *user_data) {
-    static_cast<ErrorList *>(user_data)->add(0, "YAML: %.*s", first_line_length(msg), msg.str);
-    throw YamlFailure{};
-}
-
-[[noreturn]] void on_error_parse(ryml::csubstr msg, const ryml::ErrorDataParse &data,
-                                 void *user_data) {
-    static_cast<ErrorList *>(user_data)->add(
-        human_line(data.ymlloc.line), "YAML syntax error (column %u): %.*s",
-        human_line(data.ymlloc.col), first_line_length(msg), msg.str);
-    throw YamlFailure{};
-}
-
-[[noreturn]] void on_error_visit(ryml::csubstr msg, const ryml::ErrorDataVisit &, void *user_data) {
-    static_cast<ErrorList *>(user_data)->add(0, "YAML: %.*s", first_line_length(msg), msg.str);
-    throw YamlFailure{};
-}
-
-ryml::Callbacks make_callbacks(ErrorList &errors) {
-    ryml::Callbacks callbacks;
-    callbacks.set_user_data(&errors)
-        .set_error_basic(on_error_basic)
-        .set_error_parse(on_error_parse)
-        .set_error_visit(on_error_visit);
-    return callbacks;
-}
-
-// Installs callbacks as rapidyaml's global ones for its lifetime, so the
-// objects created meanwhile take them, and then restores the previous ones.
-class GlobalCallbacks {
-  public:
-    explicit GlobalCallbacks(const ryml::Callbacks &callbacks) : saved_(ryml::get_callbacks()) {
-        ryml::set_callbacks(callbacks);
-    }
-    ~GlobalCallbacks() {
-        ryml::set_callbacks(saved_);
-    }
-    GlobalCallbacks(const GlobalCallbacks &) = delete;
-    GlobalCallbacks &operator=(const GlobalCallbacks &) = delete;
-
-  private:
-    ryml::Callbacks saved_;
-};
 
 // Copies a scalar into out (NUL-terminated); false if it doesn't fit.
 bool copy_scalar(ryml::csubstr value, char *out, std::size_t out_size) {
@@ -256,12 +167,12 @@ int shown_length(ryml::csubstr s) {
 struct ConfigFile::Impl {
     explicit Impl(ErrorList &errors_in)
         : errors(errors_in), parser(&handler, ryml::ParserOptions().locations(true)),
-          tree(make_callbacks(errors_in)) {
+          tree(YamlErrorScope::callbacks(errors_in)) {
         std::snprintf(filename, sizeof filename, "%s", errors_in.source());
     }
 
     unsigned line(id_type node) const {
-        return human_line(tree.location(parser, node).line);
+        return yaml_line(tree.location(parser, node).line);
     }
     bool is_used(id_type node) const {
         return node < used.size() && used[node] != 0;
@@ -454,7 +365,7 @@ hal::Status ConfigFile::parse(const char *text, std::size_t size) {
         errors_.add(0, "file is larger than %zu bytes", kMaxFileSize);
         return hal::Status::from_errno(EFBIG);
     }
-    GlobalCallbacks installed(make_callbacks(errors_));
+    YamlErrorScope installed(errors_);
     try {
         impl_.reset(new Impl(errors_));
         std::memcpy(impl_->text, text, size);
@@ -462,7 +373,7 @@ hal::Status ConfigFile::parse(const char *text, std::size_t size) {
         ryml::parse_in_place(&impl_->parser, ryml::to_csubstr(impl_->filename),
                              ryml::substr(impl_->text, size), &impl_->tree);
         impl_->used.assign(impl_->tree.capacity(), 0);
-    } catch (const YamlFailure &) {
+    } catch (const YamlErrorScope::Failure &) {
         impl_.reset();
         return hal::Status::from_errno(EINVAL);
     } catch (const std::bad_alloc &) {
