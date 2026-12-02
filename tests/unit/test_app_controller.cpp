@@ -5,7 +5,6 @@
 // behaviour is docs/controller.md.
 
 #include "app/controller.h"
-#include "app/log.h"
 #include "drivers/hiwonder_registers.h"
 #include "fakes/fake_clock.h"
 #include "fakes/fake_i2c_bus.h"
@@ -13,6 +12,7 @@
 #include "fakes/recording_sink.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <spdlog/spdlog.h>
 
 #include <cerrno>
 #include <cstdint>
@@ -66,7 +66,7 @@ Bytes le32(std::int32_t v) {
 struct Rig {
     explicit Rig(const DriveConfig &c = DriveConfig{})
         : config(c), controller(config, bus, pwm, clock, sink, no_sleep) {
-        drive::app::set_log_level(drive::app::LogLevel::Quiet);
+        spdlog::set_level(spdlog::level::off);
         bus.add_device(kAddr);
         set_supply(4222);
     }

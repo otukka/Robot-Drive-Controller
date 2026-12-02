@@ -31,7 +31,7 @@ CMakeLists.txt, CMakePresets.json   build (presets: host, omega2s)
 cmake/        toolchain-omega2s.cmake (OpenWrt SDK cross toolchain)
 docker/       Dockerfile for the build container
 src/          drive_core library + drive-controller executable
-  app/        Controller (logic), event loop, UDP socket, log, main.cpp (options);
+  app/        Controller (logic), event loop, UDP socket, main.cpp (options, logging);
               hardware_linux.cpp; hardware_fake.cpp + sim_* (drive-controller-fake)
   config/     YAML config reader (rapidyaml), DriveConfig (all settings)
   control/    Ackermann kinematics, unit conversion, limits
@@ -49,7 +49,7 @@ tools/        drivectl.py: reference UDP client, stdlib only
 scripts/      docker-build, setup-sdk, deploy, board-packages,
               render-diagrams, check-line-length, format
 packaging/    drive-controller.yaml (default config, every setting)
-external/     git submodules: rapidyaml, cxxopts (pinned tags). Third-party, not ours
+external/     git submodules: rapidyaml, cxxopts, spdlog (pinned tags). Third-party, not ours
 docs/         project documentation
 ```
 

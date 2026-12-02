@@ -4,7 +4,6 @@
 
 #include "app/controller.h"
 #include "app/event_loop.h"
-#include "app/log.h"
 #include "app/udp_socket.h"
 #include "drivers/hiwonder_registers.h"
 #include "fakes/fake_i2c_bus.h"
@@ -13,6 +12,7 @@
 #include "protocol/codec.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <spdlog/spdlog.h>
 
 #include <cerrno>
 #include <csignal>
@@ -130,7 +130,7 @@ TEST_CASE("UdpSocket: a port in use can't be bound twice") {
 }
 
 TEST_CASE("EventLoop: packets, ticks, and SIGTERM leading to the safe state") {
-    drive::app::set_log_level(drive::app::LogLevel::Quiet);
+    spdlog::set_level(spdlog::level::off);
     REQUIRE(drive::app::block_exit_signals().is_ok());
 
     drive::fakes::FakeI2cBus bus;
@@ -201,7 +201,7 @@ TEST_CASE("EventLoop: packets, ticks, and SIGTERM leading to the safe state") {
 }
 
 TEST_CASE("EventLoop: a signal pending at start stops before any datagram") {
-    drive::app::set_log_level(drive::app::LogLevel::Quiet);
+    spdlog::set_level(spdlog::level::off);
     REQUIRE(drive::app::block_exit_signals().is_ok());
 
     drive::fakes::FakeI2cBus bus;

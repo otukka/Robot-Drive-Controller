@@ -14,16 +14,18 @@
 #include "app/controller.h"
 #include "app/event_loop.h"
 #include "app/hardware.h"
-#include "app/log.h"
 #include "app/udp_socket.h"
 #include "app/version.h"
 #include "config/drive_config.h"
 #include "hal/monotonic_clock.h"
 
 #include <cxxopts.hpp>
+#include <spdlog/sinks/stdout_sinks.h>
+#include <spdlog/spdlog.h>
 
 #include <cstdio>
 #include <exception>
+#include <memory>
 #include <string>
 
 using namespace drive;
@@ -48,6 +50,17 @@ cxxopts::Options make_parser() {
     add("version", "print the version and exit");
     add("h,help", "print this and exit");
     return parser;
+}
+
+// The default logger: stderr, one line per message, "drive-controller:
+// <message>", written and flushed in one go. Single-threaded, like the rest of
+// the controller. Under procd, stderr goes to the system log, which adds the
+// time.
+void start_logging(spdlog::level::level_enum level) {
+    auto sink = std::make_shared<spdlog::sinks::stderr_sink_st>();
+    spdlog::set_default_logger(std::make_shared<spdlog::logger>("drive-controller", sink));
+    spdlog::set_pattern("%n: %v");
+    spdlog::set_level(level);
 }
 
 int usage_error(const cxxopts::Options &parser, const std::string &reason) {
@@ -86,9 +99,9 @@ int main(int argc, char **argv) {
     if (config_path.empty()) {
         return usage_error(parser, "empty config file name");
     }
-    app::set_log_level(args.count("verbose") > 0 ? app::LogLevel::Verbose : app::LogLevel::Normal);
+    start_logging(args.count("verbose") > 0 ? spdlog::level::debug : spdlog::level::info);
     if (!blocked.is_ok()) {
-        app::log_error("can't block exit signals: %s", hal::to_string(blocked));
+        spdlog::error("can't block exit signals: {}", hal::to_string(blocked));
         return kExitError;
     }
 
@@ -98,7 +111,7 @@ int main(int argc, char **argv) {
     config::ErrorList errors;
     const hal::Status loaded = config::load_config(config_path.c_str(), config, errors);
     if (!loaded.is_ok()) {
-        app::log_error("can't load config %s: %s", config_path.c_str(), hal::to_string(loaded));
+        spdlog::error("can't load config {}: {}", config_path.c_str(), hal::to_string(loaded));
         for (std::size_t i = 0; i < errors.kept(); ++i) {
             std::fprintf(stderr, "%s\n", errors.message(i));
         }
@@ -114,21 +127,21 @@ int main(int argc, char **argv) {
     app::UdpSocket socket;
     const hal::Status bound = socket.open(config.network.port);
     if (!bound.is_ok()) {
-        app::log_error("can't bind UDP port %u: %s", static_cast<unsigned>(config.network.port),
-                       hal::to_string(bound));
+        spdlog::error("can't bind UDP port {}: {}", static_cast<unsigned>(config.network.port),
+                      hal::to_string(bound));
         return kExitError;
     }
     app::EventLoop loop;
     const hal::Status opened = loop.open(config.control_hz);
     if (!opened.is_ok()) {
-        app::log_error("can't set up the event loop: %s", hal::to_string(opened));
+        spdlog::error("can't set up the event loop: {}", hal::to_string(opened));
         return kExitError;
     }
 
-    app::log_info("drive-controller %s (%s): config %s, UDP port %u, %u Hz, hardware %s",
-                  drive::version(), drive::git_describe(), config_path.c_str(),
-                  static_cast<unsigned>(config.network.port),
-                  static_cast<unsigned>(config.control_hz), app::hardware_name());
+    spdlog::info("drive-controller {} ({}): config {}, UDP port {}, {} Hz, hardware {}",
+                 drive::version(), drive::git_describe(), config_path.c_str(),
+                 static_cast<unsigned>(config.network.port),
+                 static_cast<unsigned>(config.control_hz), app::hardware_name());
 
     const app::Hardware hardware = app::open_hardware(config);
     hal::MonotonicClock clock;
@@ -138,9 +151,9 @@ int main(int argc, char **argv) {
         const app::LoopResult result = loop.run(controller, socket);
         return result.reason == app::LoopResult::Reason::Signal ? kExitOk : kExitError;
     } catch (const std::exception &e) {
-        app::log_error("unexpected exception: %s", e.what());
+        spdlog::error("unexpected exception: {}", e.what());
     } catch (...) {
-        app::log_error("unexpected exception");
+        spdlog::error("unexpected exception");
     }
     controller.shutdown();
     return kExitError;

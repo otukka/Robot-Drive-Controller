@@ -77,6 +77,21 @@ set_target_properties(cxxopts PROPERTIES
     INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_drive_cxxopts_inc}")
 target_compile_definitions(cxxopts INTERFACE CXXOPTS_NO_REGEX)
 
+# spdlog (logging), a git submodule pinned to a release tag. Built as a static
+# library with its bundled fmt. The controller is single-threaded, so no
+# thread id or thread-local storage per message. Its headers are system
+# headers, so -Werror in project sources doesn't apply to them.
+set(_drive_spdlog_dir ${CMAKE_SOURCE_DIR}/external/spdlog)
+if(NOT EXISTS ${_drive_spdlog_dir}/CMakeLists.txt)
+    message(FATAL_ERROR "external/spdlog is empty. Fetch the submodule with:\n"
+                        "  git submodule update --init")
+endif()
+set(SPDLOG_INSTALL OFF CACHE BOOL "" FORCE)
+set(SPDLOG_SYSTEM_INCLUDES ON CACHE BOOL "" FORCE)
+set(SPDLOG_NO_THREAD_ID ON CACHE BOOL "" FORCE)
+set(SPDLOG_NO_TLS ON CACHE BOOL "" FORCE)
+add_subdirectory(${_drive_spdlog_dir} ${CMAKE_BINARY_DIR}/external/spdlog EXCLUDE_FROM_ALL)
+
 add_subdirectory(src)
 
 if(DRIVE_BUILD_TESTS)

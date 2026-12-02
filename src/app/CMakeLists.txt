@@ -1,4 +1,4 @@
-# The controller (logic, event loop, UDP socket, logging) goes into
+# The controller (logic, event loop, UDP socket) goes into
 # drive_core, so the unit tests can link it. The executables add main(), which
 # parses the options with cxxopts, and their hardware: hardware_linux.cpp for
 # the board, hardware_fake.cpp for a PC without hardware.
@@ -6,9 +6,10 @@ target_sources(drive_core PRIVATE
     controller.cpp
     drop_counts.cpp
     event_loop.cpp
-    log.cpp
     udp_socket.cpp
     version.cpp)
+# Logging is spdlog's default logger, which main() points at stderr.
+target_link_libraries(drive_core PUBLIC spdlog::spdlog)
 
 add_executable(drive-controller main.cpp hardware_linux.cpp)
 target_link_libraries(drive-controller PRIVATE drive_core drive_warnings cxxopts::cxxopts)

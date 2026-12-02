@@ -1,6 +1,6 @@
 #include "app/controller.h"
 
-#include "app/log.h"
+#include <spdlog/spdlog.h>
 
 #include <cstdio>
 
@@ -57,9 +57,9 @@ void Controller::start() {
     }
     read_inputs(now);
     char reasons[96];
-    log_info("started: locked out (%s), lockout_id %u",
-             safety::reason_names(lockout_.reasons(), reasons, sizeof reasons),
-             static_cast<unsigned>(lockout_.lockout_id()));
+    spdlog::info("started: locked out ({}), lockout_id {}",
+                 safety::reason_names(lockout_.reasons(), reasons, sizeof reasons),
+                 static_cast<unsigned>(lockout_.lockout_id()));
 }
 
 void Controller::shutdown() {
@@ -67,10 +67,10 @@ void Controller::shutdown() {
     const hal::Status motor = motor_.stop();
     const hal::Status servo = steering_.centre();
     if (motor.is_ok() && servo.is_ok()) {
-        log_info("safe state: motors stopped, steering centred");
+        spdlog::info("safe state: motors stopped, steering centred");
     } else {
-        log_error("safe state on exit incomplete: motors %s, steering %s", hal::to_string(motor),
-                  hal::to_string(servo));
+        spdlog::error("safe state on exit incomplete: motors {}, steering {}",
+                      hal::to_string(motor), hal::to_string(servo));
     }
     log_drop_counts();
 }
@@ -166,7 +166,7 @@ void Controller::on_session_command(const Endpoint &from, const Message &msg, st
     }
     if (verdict == protocol::SessionVerdict::NewSession) {
         char peer[24];
-        log_info("session from %s", format_endpoint(from, peer, sizeof peer));
+        spdlog::info("session from {}", format_endpoint(from, peer, sizeof peer));
     }
 
     if (msg.type == MsgType::Stop) {
@@ -190,9 +190,10 @@ void Controller::on_session_command(const Endpoint &from, const Message &msg, st
 
 void Controller::on_reset(std::uint16_t lockout_id) {
     if (!lockout_.reset_matches(lockout_id)) {
-        log_verbose("RESET with lockout_id %u ignored (current %u, %s)",
-                    static_cast<unsigned>(lockout_id), static_cast<unsigned>(lockout_.lockout_id()),
-                    lockout_.locked_out() ? "locked out" : "not locked out");
+        spdlog::debug("RESET with lockout_id {} ignored (current {}, {})",
+                      static_cast<unsigned>(lockout_id),
+                      static_cast<unsigned>(lockout_.lockout_id()),
+                      lockout_.locked_out() ? "locked out" : "not locked out");
         return;
     }
     const std::uint16_t before = lockout_.reasons();
@@ -224,9 +225,10 @@ void Controller::on_reset(std::uint16_t lockout_id) {
     char cleared[96];
     char remaining[96];
     const auto cleared_bits = static_cast<std::uint16_t>(before & ~lockout_.reasons());
-    log_info("RESET of lockout_id %u: cleared %s, remaining %s", static_cast<unsigned>(lockout_id),
-             safety::reason_names(cleared_bits, cleared, sizeof cleared),
-             safety::reason_names(lockout_.reasons(), remaining, sizeof remaining));
+    spdlog::info("RESET of lockout_id {}: cleared {}, remaining {}",
+                 static_cast<unsigned>(lockout_id),
+                 safety::reason_names(cleared_bits, cleared, sizeof cleared),
+                 safety::reason_names(lockout_.reasons(), remaining, sizeof remaining));
 }
 
 // --- Tick ---------------------------------------------------------------------
@@ -274,9 +276,9 @@ void Controller::on_tick() {
 
 void Controller::raise(StatusFlag reason, const char *detail) {
     if (lockout_.raise(reason)) {
-        log_info("locked out: %s%s%s (lockout_id %u)", safety::flag_name(reason),
-                 detail ? ": " : "", detail ? detail : "",
-                 static_cast<unsigned>(lockout_.lockout_id()));
+        spdlog::info("locked out: {}{}{} (lockout_id {})", safety::flag_name(reason),
+                     detail ? ": " : "", detail ? detail : "",
+                     static_cast<unsigned>(lockout_.lockout_id()));
     }
     leave_driving();
 }
@@ -408,14 +410,14 @@ void Controller::send(const Message &msg, const Endpoint &to) {
 
 void Controller::log_drop_counts() const {
     const DropCounts &d = drops_;
-    log_verbose("dropped %u: not_allowed %u, too_short %u, bad_magic %u, bad_version %u, "
-                "unknown_type %u, wrong_direction %u, bad_length %u, other_sender %u, "
-                "out_of_order %u",
-                static_cast<unsigned>(d.total()), static_cast<unsigned>(d.not_allowed),
-                static_cast<unsigned>(d.too_short), static_cast<unsigned>(d.bad_magic),
-                static_cast<unsigned>(d.bad_version), static_cast<unsigned>(d.unknown_type),
-                static_cast<unsigned>(d.wrong_direction), static_cast<unsigned>(d.bad_length),
-                static_cast<unsigned>(d.other_sender), static_cast<unsigned>(d.out_of_order));
+    spdlog::debug("dropped {}: not_allowed {}, too_short {}, bad_magic {}, bad_version {}, "
+                  "unknown_type {}, wrong_direction {}, bad_length {}, other_sender {}, "
+                  "out_of_order {}",
+                  static_cast<unsigned>(d.total()), static_cast<unsigned>(d.not_allowed),
+                  static_cast<unsigned>(d.too_short), static_cast<unsigned>(d.bad_magic),
+                  static_cast<unsigned>(d.bad_version), static_cast<unsigned>(d.unknown_type),
+                  static_cast<unsigned>(d.wrong_direction), static_cast<unsigned>(d.bad_length),
+                  static_cast<unsigned>(d.other_sender), static_cast<unsigned>(d.out_of_order));
 }
 
 std::uint16_t Controller::lockout_id() const {

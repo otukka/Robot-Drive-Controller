@@ -1,6 +1,6 @@
 #include "app/sim_pwm.h"
 
-#include "app/log.h"
+#include <spdlog/spdlog.h>
 
 #include <cerrno>
 
@@ -19,7 +19,7 @@ hal::Status SimPwm::set_duty_ns(std::uint32_t duty_ns) {
         return hal::Status::from_errno(EINVAL);
     }
     duty_ns_ = duty_ns;
-    log_verbose("sim: servo pulse %u us", static_cast<unsigned>(duty_ns / 1000));
+    spdlog::debug("sim: servo pulse {} us", static_cast<unsigned>(duty_ns / 1000));
     return hal::Status::success();
 }
 
@@ -28,7 +28,7 @@ hal::Status SimPwm::set_enabled(bool enabled) {
         return hal::Status::from_errno(EINVAL);
     }
     if (enabled != enabled_) {
-        log_verbose("sim: servo output %s", enabled ? "enabled" : "disabled");
+        spdlog::debug("sim: servo output {}", enabled ? "enabled" : "disabled");
     }
     enabled_ = enabled;
     return hal::Status::success();

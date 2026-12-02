@@ -1,7 +1,8 @@
 #include "app/event_loop.h"
 
-#include "app/log.h"
 #include "protocol/codec.h"
+
+#include <spdlog/spdlog.h>
 
 #include <cerrno>
 #include <csignal>
@@ -35,7 +36,7 @@ LoopResult stop_with_error(Controller &controller, int errno_value, const char *
     LoopResult result;
     result.reason = LoopResult::Reason::Error;
     result.error = hal::Status::from_errno(errno_value);
-    log_error("%s: %s", what, hal::to_string(result.error));
+    spdlog::error("{}: {}", what, hal::to_string(result.error));
     controller.shutdown();
     return result;
 }
@@ -119,8 +120,8 @@ LoopResult EventLoop::run(Controller &controller, UdpSocket &socket) {
             signalfd_siginfo info{};
             const ssize_t n = ::read(signal_fd_, &info, sizeof info);
             if (n == static_cast<ssize_t>(sizeof info)) {
-                log_info("signal %d (%s): stopping", static_cast<int>(info.ssi_signo),
-                         strsignal(static_cast<int>(info.ssi_signo)));
+                spdlog::info("signal {} ({}): stopping", static_cast<int>(info.ssi_signo),
+                             strsignal(static_cast<int>(info.ssi_signo)));
                 controller.shutdown();
                 LoopResult result;
                 result.reason = LoopResult::Reason::Signal;
@@ -144,7 +145,7 @@ LoopResult EventLoop::run(Controller &controller, UdpSocket &socket) {
                     break;
                 }
                 if (r == UdpSocket::Receive::Error) {
-                    log_verbose("receive: %s", hal::to_string(error));
+                    spdlog::debug("receive: {}", hal::to_string(error));
                     break;
                 }
                 // A longer datagram was cut to the buffer size, which is no
@@ -161,8 +162,8 @@ LoopResult EventLoop::run(Controller &controller, UdpSocket &socket) {
             if (n == static_cast<ssize_t>(sizeof expirations)) {
                 if (expirations > 1) {
                     missed_ticks_ += expirations - 1;
-                    log_verbose("control tick late: %u ticks merged",
-                                static_cast<unsigned>(expirations));
+                    spdlog::debug("control tick late: {} ticks merged",
+                                  static_cast<unsigned>(expirations));
                 }
                 controller.on_tick();
             } else if (n < 0 && errno != EAGAIN && errno != EINTR) {

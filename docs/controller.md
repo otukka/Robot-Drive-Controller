@@ -33,6 +33,12 @@ positional argument prints the reason and the usage and exits with status 2.
 
 It runs in the foreground until it gets SIGINT, SIGTERM or SIGHUP, and logs
 to stderr, one line per event, each starting with `drive-controller:`.
+Logging uses [spdlog][spdlog] (a git submodule in `external/spdlog`, pinned
+to a release tag, built as a static library with its bundled fmt). Events
+and errors are logged at the `info` and `error` levels; `--verbose` lowers
+the level to `debug`, which adds the detail lines.
+
+[spdlog]: https://github.com/gabime/spdlog
 
 Exit status:
 

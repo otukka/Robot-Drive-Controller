@@ -1,6 +1,6 @@
 #include "app/sim_motor_board.h"
 
-#include "app/log.h"
+#include <spdlog/spdlog.h>
 
 #include <cerrno>
 #include <cstring>
@@ -29,7 +29,7 @@ hal::Status SimMotorBoard::write_register(std::uint8_t address, std::uint8_t reg
         const auto *s = reinterpret_cast<const std::int8_t *>(data);
         if (std::memcmp(s, last_logged_, sizeof last_logged_) != 0) {
             std::memcpy(last_logged_, s, sizeof last_logged_);
-            log_verbose("sim: motor speeds M1 %d, M2 %d, M3 %d, M4 %d", s[0], s[1], s[2], s[3]);
+            spdlog::debug("sim: motor speeds M1 {}, M2 {}, M3 {}, M4 {}", s[0], s[1], s[2], s[3]);
         }
     }
     return status;
